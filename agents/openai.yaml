@@ -1,0 +1,4 @@
+interface:
+  display_name: "PCB 专家打分"
+  short_description: "追溯题目对话，核实最新答卷与评分器，逐卷保存专家标注"
+  default_prompt: "请用 $pcb-expert-grading 先查各题对应对话，核对最新有效答卷、本地最新评分器、复评分和返修验证记录。证据不足的题先逐题询问我是否标注，再用内置脚本和 HTML 模板一次生成并启动已核准题目的评分页。"

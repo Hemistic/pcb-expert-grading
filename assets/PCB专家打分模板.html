@@ -1,0 +1,2596 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; worker-src blob:; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>PCB 专家打分 · Harbor</title>
+<style>
+:root{--ink:#172838;--muted:#64758a;--line:#dde5eb;--teal:#087b6c;--pale:#e9f6f2;--paper:#f3f6f8;--navy:#101e2d;--head:66px;color:var(--ink);font:14px/1.55 Inter,"Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper)}
+[hidden]{display:none!important}
+button,select,input,textarea{font:inherit;color:inherit;border:1px solid #d2dce4;border-radius:7px;background:white;padding:7px 11px;min-width:0}
+button,select{cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;line-height:1.45;font-weight:500;transition:background .13s,border-color .13s}
+button:hover{background:#f1f7f8;border-color:#9cadb9}
+button:disabled{opacity:.44;cursor:default}
+button.primary{background:var(--teal);color:white;border-color:var(--teal)}
+button.primary:hover{background:#086557}
+button.flat{background:transparent;border-color:transparent}
+button.flat:hover{background:#e8eff3}
+button.link{color:var(--teal);background:transparent;border:0;padding:4px}
+button.link:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #31bfa959;outline-offset:1px}
+textarea{resize:vertical;display:block;width:100%}
+input[type=number]{appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+input:invalid{border-color:#c83f3f;background:#fff3f3}
+input::placeholder,textarea::placeholder{color:#8997a7}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0;vertical-align:middle}
+h1,h2,h3,h4,p{margin:0}
+h2{font-size:18px;letter-spacing:.01em}
+h3{font-size:15px}
+small,.small{font-size:12px}
+.muted,small{color:var(--muted)}
+.accent{color:var(--teal)}
+.warn{color:#a55514}
+.row,header,.brand,.tools,.bottom{display:flex;align-items:center;gap:10px}
+.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stack{display:grid;gap:12px}
+header{height:var(--head);background:white;border-bottom:1px solid var(--line);padding:0 24px;gap:16px}
+.brand{font-weight:700;font-size:18px;white-space:nowrap;letter-spacing:.01em}
+.brand svg{color:white;background:var(--teal);width:35px;height:35px;border-radius:10px;padding:5px}
+#status{color:var(--muted);font-size:12px;white-space:nowrap}
+#status:before{content:"";display:inline-block;width:7px;height:7px;background:#1aa17f;border-radius:50%;margin-right:7px}
+#status.error:before{background:#bf512d}
+#taskPicker{max-width:min(40vw,600px);font-weight:600;font-size:15px;border-color:transparent;text-overflow:ellipsis}
+#taskNav{display:flex;gap:6px;overflow:auto;flex-shrink:1}
+#taskNav:not([hidden])+#taskPicker{display:none}
+#taskNav button{flex-shrink:0;border-color:transparent;gap:10px}
+#taskNav [aria-pressed=true]{background:var(--pale);color:#086357;border-color:#a9d9cc}
+#taskNav [aria-pressed=true] small{color:inherit}
+#moreTrials{font-size:12px;color:var(--muted);white-space:nowrap;cursor:pointer}
+#moreTrials input{vertical-align:middle;accent-color:var(--teal)}
+@media(max-width:1150px){
+ #taskNav{display:none}
+ #taskNav:not([hidden])+#taskPicker{display:block}
+}
+.vline{height:24px;width:1px;background:var(--line)}
+body:not(.in-work) .vline{display:none}
+#home{min-height:calc(100dvh - var(--head));display:grid;align-content:center;justify-items:center;padding:44px 5% 8vh;background:radial-gradient(#d9e3e8 .75px,transparent 1px) 0 0/19px 19px}
+.welcome{display:grid;grid-template-columns:1.08fr 1fr;width:min(100%,1050px);background:white;border:1px solid #dce4ea;border-radius:20px;overflow:hidden;box-shadow:0 14px 52px #1d3d5810,0 2px 5px #203a4610}
+.intro{padding:clamp(28px,4vw,58px) clamp(25px,3.5vw,52px)}
+.intro h1{font-size:30px;letter-spacing:-.6px}
+.intro>p{margin:8px 0 28px;line-height:1.8}
+.drop{border:1.5px dashed #98bcb8;background:#f7fbfa;display:flex;align-items:center;flex-direction:column;gap:6px;padding:30px 12px;border-radius:13px;text-align:center}
+.drop>svg{width:44px;height:44px;color:var(--teal);margin-bottom:10px;stroke-width:1.35}
+.drop strong{font-size:16px}
+.drop .row{margin-top:15px;justify-content:center}
+.drop button{padding:9px 16px}
+.intro .bottom{margin-top:21px;justify-content:space-between}
+#preview{background:var(--navy);position:relative;min-height:325px;overflow:hidden;color:white;isolation:isolate}
+#preview canvas{position:absolute;width:100%;height:100%;inset:0;z-index:-2}
+#preview:before{content:"";position:absolute;inset:0;background:linear-gradient(#0c1b29e3,transparent 26%,transparent 55%,#0c1b29f5 94%);z-index:-1}
+#preview .row{position:absolute;top:27px;left:30px;letter-spacing:.02em}
+#preview .bottom{position:absolute;bottom:27px;left:30px;right:30px;justify-content:space-between}
+#preview button{color:white;background:#1a3746;border-color:#53717c}
+#preview button:hover{background:#235365}
+#preview small{color:#b7ccdb}
+#work{height:calc(100dvh - var(--head));display:grid;grid-template-columns:246px minmax(0,1fr);overflow:hidden}
+aside{background:white;border-right:1px solid var(--line);min-height:0;display:flex;flex-direction:column}
+.aside-head{padding:19px 18px 14px}
+.bar{height:5px;background:#e6edf0;overflow:hidden;border-radius:6px;margin:12px 0 3px}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:6px}
+#papers{overflow:auto;padding:0 10px 16px;flex:1}
+.paper{display:block;text-align:left;border:1px solid transparent;width:100%;padding:11px 12px;margin-bottom:3px;border-radius:9px}
+.paper:hover{background:#f4f7f9;border-color:transparent}
+.paper.active{background:var(--pale);border-color:#b7e0d5;color:#056456}
+.paper .row+div{margin-top:6px;gap:6px;color:#637489;font-size:12px}
+.paper b{font-size:14px}
+.dot{width:8px;height:8px;border-radius:50%;border:1.5px solid #b5c3cf;display:inline-block}
+.dot.done{background:#129981;border-color:#129981}
+.dot.part{background:#e9a043;border-color:#e9a043}
+.aside-foot{padding:13px;border-top:1px solid var(--line);display:grid;gap:8px}
+#main{display:flex;flex-direction:column;min-height:0;min-width:0}
+#board{display:flex;flex-direction:column;min-height:0;background:var(--navy);color:#deebf4;flex:none;height:clamp(245px,46vh,800px);--line:#2d4052}
+#board.fold{height:auto!important}
+#board.fold #stage,#board.fold #layers,#board.fold .viewaction{display:none}
+#board button,#board select,#board input{background:#1b3042;border-color:#344b60;color:#dfebf5;font-size:13px;padding:5px 9px}
+#board button:hover{background:#304e64}
+#board .flat{background:transparent;border-color:transparent}
+#board .tools{padding:10px 16px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#boardSelect{max-width:min(21vw,285px);text-overflow:ellipsis}
+#net{width:min(20vw,240px)}
+#net::placeholder{color:#a3b7c7}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#pcb{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#pcb:active{cursor:grabbing}
+#boardMsg{position:absolute;inset:0;display:grid;place-content:center;background:#0e1b28ed;text-align:center;padding:10px;color:#c1d1df}
+#viewInfo{position:absolute;left:12px;bottom:10px;max-width:75%;pointer-events:none;background:#0b182ad9;color:#d2e3f4;font:12px/1.5 Consolas,monospace;padding:3px 7px;border-radius:5px}
+#layers{display:flex;align-items:center;gap:5px;flex-wrap:wrap;padding:7px 14px;border-top:1px solid var(--line)}
+#layers button{font:12px/1.4 Consolas,"Microsoft Yahei",monospace;padding:3px 7px;border:1px solid transparent;background:transparent;color:#a3b4c3}
+#layers button.on{background:#294356;color:white;border-color:#3d586b}
+.swatch{display:inline-block;width:9px;height:9px;border-radius:2px}
+#handle{height:8px;background:#e7edf2;cursor:ns-resize;display:grid;place-items:center;touch-action:none;flex:none}
+#handle:after{content:"";height:3px;background:#9caebe;width:38px;border-radius:5px}
+#handle:hover{background:#b4dcd6}
+#gradehead{display:flex;align-items:center;gap:18px;padding:12px 22px;border-bottom:1px solid var(--line);background:white;flex-wrap:wrap}
+#identity{min-width:120px;flex:1}
+#identity h2{font-size:17px}
+#identity small{display:block}
+#totals{display:flex;align-items:center;gap:20px}
+#totals b{font-size:21px;margin-left:6px}
+#gradehead button{font-size:13px}
+#scroll{overflow:auto;flex:1;padding:14px 20px 40px;scrollbar-gutter:stable}
+#tabs{display:flex;align-items:center;gap:17px;margin-bottom:12px;flex-wrap:wrap}
+#tabs button{padding:4px 1px;border:0;border-radius:0;background:transparent;color:var(--muted);border-bottom:2px solid transparent}
+#tabs button.active{color:var(--teal);border-color:var(--teal);font-weight:650}
+#tabs button:hover{color:var(--teal)}
+#sheet{display:grid;gap:12px;max-width:1520px;margin:auto}
+.item,.box{background:white;border:1px solid var(--line);border-radius:11px;padding:17px 19px;min-width:0}
+.item:focus-within{border-color:#91c9be;box-shadow:0 1px 5px #1172620b}
+.item .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:20px}
+.item h3{font-size:16px;overflow-wrap:anywhere}
+.item p{color:#506174;font-size:13px;line-height:1.75;margin-top:6px;overflow-wrap:anywhere;white-space:pre-line}
+.item .score{width:86px;font-size:17px;font-weight:600;text-align:center;color:var(--teal);padding:6px}
+.item .edit,.tools{display:flex;align-items:center;gap:8px}
+.item .edit{margin-top:12px}
+.edit textarea{font-size:13px;min-height:37px;flex:1}
+.item button,.box button{font-size:13px}
+.item details{font-size:13px;margin-top:8px}
+summary{cursor:pointer;color:var(--teal)}
+pre,code{font:13px/1.6 Consolas,"Microsoft YaHei UI",monospace}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;background:#f3f6f9;padding:12px;border-radius:8px}
+.thumbs{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.thumbs:empty{display:none}
+figure{margin:0;max-width:260px}
+figure img{border-radius:7px;object-fit:cover;width:100%;height:105px;cursor:zoom-in}
+figure input{width:100%;font-size:12px;padding:5px}
+figcaption{font-size:12px;overflow-wrap:anywhere;color:var(--muted)}
+.notice{background:#fff9e9;color:#815523;border:1px solid #f1dfb4;padding:12px 16px;border-radius:9px;font-size:13px}
+table{border-collapse:collapse;font-size:13px;width:100%;margin:9px 0}
+th,td{padding:8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+th{background:#f2f6f8;white-space:nowrap}
+dialog{color:inherit;padding:0;border:1px solid #d8e1e7;max-width:94vw;width:500px;max-height:92dvh;border-radius:15px;box-shadow:0 22px 90px #071c3430}
+dialog::backdrop{background:#0a182d66;backdrop-filter:blur(2px)}
+dialog.wide{width:980px}
+dialog.image{width:95vw}
+.dialoghead{padding:14px 21px;border-bottom:1px solid var(--line);position:sticky;top:0;background:white;z-index:1}
+#content{padding:21px;overflow-wrap:anywhere}
+#content img{max-width:100%;display:block;max-height:74vh;margin:auto}
+.choices{display:grid;gap:10px}
+.choices button{padding:13px;justify-content:start;text-align:left;white-space:normal;gap:13px}
+.choices button svg{color:var(--teal);width:21px;height:21px}
+.choices small{display:block;font-weight:400;margin-top:3px}
+.doc{line-height:1.85}
+.doc p{margin:10px 0;white-space:pre-wrap}
+.doc h2,.doc h3{margin-top:16px}
+.doc code{background:#eff3f6;padding:2px 4px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);color:white;border-radius:10px;background:#14283b;box-shadow:0 6px 30px #071c3430;padding:12px 20px;z-index:10;max-width:min(600px,90vw);overflow-wrap:anywhere}
+#veil,#dragover{position:fixed;inset:0;display:grid;place-content:center;z-index:20;background:#112437ab;color:white;font-size:18px;pointer-events:auto}
+#dragover{pointer-events:none;border:4px dashed #6adbc5}
+#veil:before{content:"";width:28px;height:28px;border:3px solid #ffffff40;border-top-color:white;border-radius:100%;margin:0 auto 12px;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:1100px){
+ header{padding:0 14px;gap:9px}#work{grid-template-columns:200px minmax(0,1fr)}
+ #gradehead{gap:10px;padding:10px 14px}#totals{gap:10px}#totals b{font-size:17px}
+ #scroll{padding:12px}#board .tools{gap:5px;padding:8px}#layers{padding:5px 9px}
+ .item{padding:14px}#taskPicker{max-width:30vw}.long{display:none}
+}
+@media(max-width:850px){
+ :root{--head:56px}.brand{font-size:16px}header button{padding:6px 8px}
+ #work{display:flex;flex-direction:column}#main{flex:1}
+ aside{border-right:0;flex-direction:row;align-items:center;border-bottom:1px solid var(--line)}
+ #papers{display:flex;gap:5px;padding:6px;flex:1}.paper{width:auto;min-width:126px;padding:5px 10px;margin:0}
+ .aside-head,.aside-foot .small,.aside-foot button span,.bar,.vline,#taskPicker~#status{display:none}
+ .aside-foot{padding:6px;border:0}.welcome{grid-template-columns:1fr}
+ #home{padding:22px 5%}#preview{min-height:220px}#preview .row{top:16px;left:20px}#preview .bottom{bottom:15px;left:20px;right:20px}
+ #board{height:37vh}#boardSelect{max-width:28vw}#net{width:26vw}#tabs{gap:12px}
+ #gradehead button{padding:6px}#gradehead #fill{font-size:12px}
+ #board .tools{flex-wrap:nowrap;overflow:auto}#board .tools>*{flex-shrink:0}
+ #layers{flex-wrap:nowrap;overflow:auto}#layers button{flex-shrink:0}#board .tools .grow{flex:1}
+}
+@media(max-width:640px){
+ header{gap:6px;padding:0 9px}.in-work .brand span,.in-work header button span,header .long{display:none}
+ #taskPicker{max-width:50vw;font-size:14px}.intro h1{font-size:24px}.intro{padding:24px 19px}.drop button{padding:9px 11px}
+ .intro .bottom{flex-wrap:wrap;gap:4px}.row{gap:6px}.item .top{display:flex;flex-direction:column;gap:9px}
+ .item .edit{flex-wrap:wrap}.edit textarea{flex-basis:100%}
+ #gradehead{padding:7px 10px;gap:6px}#identity small{display:none}#identity{min-width:80px}#identity h2{font-size:14px}
+ #totals{gap:8px}#totals b{font-size:15px}.item h3{font-size:15px}
+ #tabs{gap:10px;font-size:13px}#scroll{padding:9px;scrollbar-gutter:auto}#boardSelect{max-width:32vw}
+ #content{padding:14px}#layers button{padding:3px 4px}
+}
+.detail table{table-layout:fixed;width:100%;margin:8px 0}
+.detail td{white-space:normal;overflow-wrap:anywhere;padding:5px 8px;text-align:left}
+.detail td:first-child{width:56%;color:var(--muted)}
+.subjective summary{font-size:12px;color:var(--muted)}
+.subjective .row{padding-top:7px}
+.vlm{width:100px}
+#toPackage{flex-shrink:0}
+@media(min-width:410px) and (max-width:940px){#toPackage span{display:inline!important}}
+
+.cost{border:1px solid #dae4e6;border-radius:8px;overflow:hidden;margin-top:12px;font-size:13px;background:white}
+.costhead{gap:5px;background:#f2f7f7;padding:7px 11px;color:#275458}
+.costhead b{margin-right:6px}
+#sheet .costhead button{padding:3px 9px;border-radius:5px;border-color:transparent;background:transparent;font-size:12px;color:#46616a}
+#sheet .costhead button[aria-pressed=true]{background:white;border-color:#c7d9db;color:#085f58;font-weight:600}
+#sheet .costhead button:hover{border-color:#96bdba}
+.costloss{font-variant-numeric:tabular-nums;color:#675345}
+.costbody{max-height:212px;overflow:auto;overscroll-behavior:auto}
+.costbody.expanded{max-height:none}
+.cost table{width:100%;font-size:13px;table-layout:fixed;line-height:1.55}
+.cost th,.cost td{border:0;border-bottom:1px solid #e6ecee;padding:7px 12px;overflow-wrap:anywhere;white-space:normal;text-align:left;vertical-align:middle}
+.cost th{position:sticky;top:0;z-index:1;color:#65798a;font-size:12px;background:#f9fbfc}
+.cost th:first-child{width:23%}
+.cost th:last-child,.cost .amount{width:174px;text-align:right;font-variant-numeric:tabular-nums;color:#587083}
+.cost .full strong{color:#047267}
+.cost .some strong{color:#ab5d08}
+.cost .empty strong{color:#ad4938}
+.cost .subhead{background:#e9f1f5;font-weight:600}
+.cost tbody tr:not(.subhead):hover{background:#f6fafb}
+.cost .link{padding:0;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.cost .resize-cost{padding:6px 12px;width:100%;justify-content:center;background:#fbfcfc}
+.cost[data-mode="earned"] tr.empty,.cost[data-mode="lost"] tr.full,.cost tbody:not(:has(tr:not(.subhead))){display:none}
+.cost[data-mode="earned"] tbody:not(:has(.some,.full)),.cost[data-mode="lost"] tbody:not(:has(.some,.empty)){display:none}
+
+.savePlan{display:grid;gap:16px;min-width:0}
+.savePlan>section{padding:13px 16px;background:#f4f7f9;border:1px solid var(--line);border-radius:9px;min-width:0}
+.savePlan h3{font-size:18px;margin-bottom:4px}
+.savePlan #saveError:empty{display:none}
+.outPath{font-size:13px;line-height:1.6;overflow-wrap:anywhere;color:#486070;margin-top:5px;user-select:all}
+.outFiles{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.outFiles span{padding:3px 8px;border-radius:5px;background:#e0f1eb;color:#125e54;font-size:13px}
+.saveActions{position:sticky;bottom:0;background:white;padding:12px 0 2px;border-top:1px solid var(--line)}
+@media(max-width:640px){.saveActions{gap:6px}.saveActions button{padding:7px;font-size:13px}.saveActions .grow{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3M8.5 12l2.5 2.5 4.5-5"/></svg><span>PCB 专家打分</span></div>
+  <div class="vline"></div>
+  <nav id="taskNav" hidden aria-label="批量切题"></nav>
+  <select id="taskPicker" hidden aria-label="切换题目"></select>
+  <div class="grow"></div>
+  <span id="status">本地离线</span>
+  <button id="docs" hidden title="题面与文件" data-icon="book"><span>题面与文件</span></button>
+  <button id="imports" hidden title="导入" data-icon="folder"><span>导入</span></button>
+  <button id="exports" hidden title="报告、备份与恢复" data-icon="file"><span>报告与备份</span></button>
+  <button id="toPackage" class="primary" hidden title="将当前题的专家记录保存到阅卷目录" data-icon="folder"><span>保存到阅卷目录</span></button>
+</header>
+<section id="home">
+  <div class="welcome">
+    <div class="intro">
+      <h1>打开 PCB 题包</h1>
+      <p class="muted">读取题面、参考板和答卷。对照各层走线，逐项打分并留存截图。</p>
+      <div class="drop">
+        <i data-icon="upload"></i>
+        <strong>将题包或答卷拖到这里</strong>
+        <small>支持 Harbor、阿里交付包和 KiCad PCB</small>
+        <div class="row wrap"><button class="primary" data-icon="folder" id="directory">打开文件夹</button><button data-icon="zip" id="pick">选择 ZIP</button></div>
+      </div>
+      <div class="bottom"><small>文件在浏览器本地读取</small><button class="link" id="help" data-icon="help">导入与续评</button></div>
+    </div>
+    <div id="preview">
+      <canvas id="cover"></canvas>
+      <div class="row"><i data-icon="layers"></i>PCB 看板预览</div>
+      <div class="bottom"><div><h3>双层接口板 · 示例</h3><small>切换铜层 · 对照走线 · 截图标注</small></div><button id="demo">试评示例 <i data-icon="arrow"></i></button></div>
+    </div>
+  </div>
+</section>
+<div id="work" hidden>
+  <aside>
+    <div class="aside-head">
+      <div class="row"><h3 class="grow">答卷</h3><small id="done"></small></div>
+      <div class="bar"><i id="progress"></i></div>
+    </div>
+    <nav id="papers" aria-label="答卷列表"></nav>
+    <div class="aside-foot">
+      <label id="moreTrials" hidden><input id="showAll" type="checkbox"> 显示 DeepSeek</label>
+      <div class="small muted" id="origin"></div><button data-icon="plus" id="append" title="追加答卷"><span>追加答卷</span></button>
+    </div>
+  </aside>
+  <main id="main">
+    <section id="board">
+      <div class="tools">
+        <button id="fold" class="flat" title="收起或展开看板" data-icon="up"><span class="long">PCB 看板</span></button>
+        <select id="boardSelect" aria-label="对照板"></select>
+        <input class="viewaction" id="net" list="nets" type="search" placeholder="查网络 / 位号 / 线对" aria-label="查网络、位号或线对">
+        <datalist id="nets"></datalist>
+        <button class="viewaction" id="locate" data-icon="target" title="定位并高亮"></button>
+        <div class="grow"></div>
+        <button class="viewaction" id="minus" data-icon="minus" title="缩小"></button>
+        <button class="viewaction" id="plus" data-icon="plus" title="放大"></button>
+        <button class="viewaction" id="fit" data-icon="fit" title="显示全板">全板</button>
+        <button class="viewaction" id="expand" data-icon="expand" title="扩大或还原看板"></button>
+      </div>
+      <div id="stage"><canvas id="pcb"></canvas><div id="viewInfo" class="clip"></div><div id="boardMsg" hidden></div></div>
+      <div id="layers"></div>
+    </section>
+    <div id="handle" title="拖动调整看板高度"></div>
+    <div id="gradehead">
+      <div id="identity"></div><div id="totals"></div>
+      <button id="fill" data-icon="check">未填项采用原分</button>
+    </div>
+    <div id="scroll">
+      <div id="tabs">
+        <button data-tab="grade" class="active">逐项评分</button>
+        <button data-tab="measure">测量与证据</button>
+        <button data-tab="all">成绩汇总</button>
+        <div class="grow"></div>
+        <button id="rubric" data-icon="edit">编辑分项</button>
+      </div>
+      <div id="sheet"></div>
+    </div>
+  </main>
+</div>
+<dialog id="modal"><div class="row dialoghead"><h2 id="modalTitle" class="grow"></h2><button id="close" class="flat" data-icon="x" title="关闭"></button></div><div id="content"></div></dialog>
+<div id="toast" hidden role="status"></div><div id="veil" hidden></div><div id="dragover" hidden>松开以导入题包或答卷</div>
+<input type="file" id="files" multiple hidden accept=".zip,.kicad_pcb,.json,.md,.toml,.txt">
+<input type="file" id="folder" webkitdirectory multiple hidden>
+<input type="file" id="backup" accept=".json" hidden>
+<input type="file" id="photos" accept="image/*" multiple hidden>
+<script type="application/json" id="reviewData"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const icons = {
+  book:"M12 6C8 3 4 4 2 5v15c3-1 6-1 10 1 4-2 7-2 10-1V5c-2-1-6-2-10 1v15",
+  folder:"M3 20h18a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-9L9 4H3a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1zM2 10h20",
+  download:"M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4",
+  upload:"M12 16V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5",
+  zip:"M6 2h9l5 5v15H4V2h2M15 2v6h5M9 3h2M11 6h2M9 9h2M11 12h2M9 15h3v3H9z",
+  help:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01",
+  layers:"m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  arrow:"M4 12h16m-6-6 6 6-6 6",plus:"M4 12h16M12 4v16",minus:"M4 12h16",
+  up:"m5 15 7-7 7 7",down:"m5 9 7 7 7-7",x:"M6 6l12 12M18 6 6 18",
+  target:"M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 2v5m0 10v5M2 12h5m10 0h5M12 12h.1",
+  fit:"M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M8 9h8v6H8z",
+  expand:"M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5",
+  check:"m4 12 5 5 11-11",edit:"m4 16 12-12a3 3 0 0 1 4 4L8 20l-5 1zM14 6l4 4",
+  camera:"M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  image:"M3 3h18v18H3zM3 18l6-6 4 4 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+  file:"M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6",
+  table:"M3 4h18v16H3zM3 10h18M3 15h18M10 4v16"
+};
+const icon = name => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[name]+'"/></svg>';
+document.querySelectorAll("[data-icon]").forEach(el=>{
+  if(el.tagName==="I") el.outerHTML=icon(el.dataset.icon);
+  else el.insertAdjacentHTML("afterbegin",icon(el.dataset.icon));
+});
+const escapeHTML = value => String(value??"").replace(/[&<>"']/g,s=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[s]));
+const fmt = n => Number.isFinite(n) ? String(+n.toFixed(2)) : "—";
+const num = n => (typeof n==="number"||typeof n==="string"&&n.trim()) && Number.isFinite(+n) ? +n : null;
+// Rubrics can divide a point equally across many checks.
+const sum = list => Number(list.reduce((a,b)=>a+b,0).toPrecision(15));
+const last = path => path.split("/").pop();
+const parent = path => path.slice(0,path.lastIndexOf("/")+1);
+const collate = new Intl.Collator("zh-CN",{numeric:true});
+const encoder = new TextEncoder(), utf8 = new TextDecoder();
+let noticeTimer;
+function tell(message) {
+  clearTimeout(noticeTimer);
+  $("toast").textContent=message;
+  $("toast").hidden=false;
+  noticeTimer=setTimeout(()=>$("toast").hidden=true,4200);
+}
+function dialog(title,html,mode="") {
+  $("modalTitle").textContent=title;
+  $("modal").className=mode;
+  $("content").innerHTML=html;
+  if(!$("modal").open) $("modal").showModal();
+  $("modal").scrollTop=0;
+}
+const closeDialog=()=>$("modal").close();
+$("close").onclick=closeDialog;
+function problem(e) { dialog("无法完成操作",escapeHTML(e.message||e)); }
+function choices(title,actions,foot="") {
+  dialog(title,'<div class="choices">'+actions.map(([i,label,text])=>'<button>'+icon(i)+'<div>'+label+'<small>'+text+'</small></div></button>').join("")+foot+'</div>');
+  $("content").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>{closeDialog();Promise.resolve().then(actions[i][3]).catch(problem)});
+}
+async function digest(input) {
+  const bytes=typeof input==="string"?encoder.encode(input):input;
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+}
+function download(name,blob) {
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(blob);
+  link.download=name.replace(/[\\/:*?"<>|]/g,"_");
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+}
+
+
+// Read just the central directory and selected members, even for multi-GB job archives.
+const crcTable=Uint32Array.from({length:256},(_,i)=>{
+  for(let bit=0;bit<8;bit++) i=(i>>>1)^((i&1)?0xedb88320:0);
+  return i>>>0;
+});
+function crc32(bytes) {
+  let crc=-1;
+  for(let i=0;i<bytes.length;i++) crc=(crc>>>8)^crcTable[(crc^bytes[i])&255];
+  return (crc^-1)>>>0;
+}
+const view=async (file,offset,length)=>new DataView(await file.slice(offset,offset+length).arrayBuffer());
+const u16=(data,i)=>data.getUint16(i,true);
+const u32=(data,i)=>data.getUint32(i,true);
+const u64=(data,i)=>Number(data.getBigUint64(i,true));
+function entry(path,size,read) {
+  path=path.replaceAll("\\","/").replace(/^(\.\/|\/)+/,"").normalize("NFC");
+  if(path.split("/").includes("..")) throw Error("无效的相对路径 "+path);
+  return {path,size,read, text:async()=>utf8.decode(await read()).replace(/\r+\n?/g,"\n")};
+}
+async function unzip(file) {
+  const start=Math.max(0,file.size-65557);
+  const tail=await view(file,start,file.size-start);
+  let end=tail.byteLength-22;
+  while(end>=0 && (u32(tail,end)!==0x06054b50 || end+22+u16(tail,end+20)!==tail.byteLength)) end--;
+  if(end<0) throw Error("找不到 ZIP 目录，请检查压缩包是否完整。");
+  let offset=u32(tail,end+16),length=u32(tail,end+12);
+  if(offset===0xffffffff || length===0xffffffff || u16(tail,end+10)===65535) {
+    const locator=await view(file,start+end-20,20);
+    if(u32(locator,0)!==0x07064b50) throw Error("缺少 ZIP64 定位记录");
+    const header=await view(file,u64(locator,8),56);
+    offset=u64(header,48);
+    length=u64(header,40);
+  }
+  if(offset+length>file.size || length>256*1024*1024) throw Error("ZIP 目录过大或损坏，可解压后打开文件夹。");
+  const directory=await view(file,offset,length);
+  const list=[];
+  for(let p=0;p<length;) {
+    if(u32(directory,p)!==0x02014b50) throw Error("ZIP 目录记录损坏");
+    const flags=u16(directory,p+8),method=u16(directory,p+10),crc=u32(directory,p+16);
+    let compressed=u32(directory,p+20),size=u32(directory,p+24),local=u32(directory,p+42);
+    const nameLen=u16(directory,p+28),extra=u16(directory,p+30);
+    const nameBytes=new Uint8Array(directory.buffer,p+46,nameLen);
+    let path=utf8.decode(nameBytes);
+    if(!(flags&2048) && path.includes("\ufffd")) path=new TextDecoder("gb18030").decode(nameBytes);
+    const extraStart=p+46+nameLen;
+    for(let j=extraStart;j+4<=extraStart+extra;j+=4+u16(directory,j+2)) {
+      if(u16(directory,j)!==1) continue;
+      let v=j+4;
+      if(size===0xffffffff) {size=u64(directory,v);v+=8}
+      if(compressed===0xffffffff) {compressed=u64(directory,v);v+=8}
+      if(local===0xffffffff) local=u64(directory,v);
+    }
+    const next=extraStart+extra+u16(directory,p+32);
+    p=next;
+    if(path.endsWith("/")||path.startsWith("__MACOSX/")) continue;
+    list.push(entry(path,size,async()=>{
+      if(flags&1 || ![0,8].includes(method)) throw Error("请先解压后选择文件夹，压缩方式或加密格式无法直接读取。");
+      const head=await view(file,local,30);
+      const pos=local+30+u16(head,26)+u16(head,28);
+      if(u32(head,0)!==0x04034b50 || pos+compressed>file.size) throw Error("ZIP 文件记录损坏 "+path);
+      const raw=file.slice(pos,pos+compressed);
+      const buffer=method===0 ? await raw.arrayBuffer() :
+        await new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+      if(buffer.byteLength!==size || crc32(new Uint8Array(buffer))!==crc) throw Error("文件校验失败 "+path);
+      return new Uint8Array(buffer);
+    }));
+  }
+  return list;
+}
+// Only the optional Markdown and image report is an archive.
+function makeZip(files) {
+  const parts=[],central=[];
+  let offset=0,cdLength=0;
+  const count=files.length;
+  for(const [path,bytes] of files) {
+    const name=encoder.encode(path);
+    const rec=new DataView(new ArrayBuffer(46));
+    rec.setUint32(0,0x02014b50,true);
+    rec.setUint16(4,20,true);
+    rec.setUint16(6,20,true);
+    rec.setUint16(8,2048,true);
+    rec.setUint16(14,33,true);
+    rec.setUint32(16,crc32(bytes),true);
+    rec.setUint32(20,bytes.length,true);
+    rec.setUint32(24,bytes.length,true);
+    rec.setUint16(28,name.length,true);
+    rec.setUint32(42,offset,true);
+    const head=new Uint8Array(30);
+    head.set([80,75,3,4]);
+    head.set(new Uint8Array(rec.buffer,6,24),4);
+    parts.push(head,name,bytes);
+    central.push(rec.buffer,name);
+    offset+=30+name.length+bytes.length;
+    cdLength+=46+name.length;
+  }
+  if(offset+cdLength>=0xffffffff || count>=65535) throw Error("导出超过普通 ZIP 容量，请通过启动器打开。");
+  const end=new DataView(new ArrayBuffer(22));
+  end.setUint32(0,0x06054b50,true);
+  end.setUint16(8,count,true);
+  end.setUint16(10,count,true);
+  end.setUint32(12,cdLength,true);
+  end.setUint32(16,offset,true);
+  return new Blob([...parts,...central,end.buffer],{type:"application/zip"});
+}
+
+// Task metadata, scoring records and public Markdown rubrics.
+function tomlFields(text) {
+  let section="";
+  const fields={};
+  for(const line of text.split("\n")) {
+    const header=line.match(/^\s*\[([^\]]+)\]/);
+    if(header) section=header[1].trim()+".";
+    const pair=line.match(/^\s*([\w.-]+)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)'|([^#]+))/);
+    if(pair) fields[section+pair[1]]=(pair[2]??pair[3]??pair[4]).trim();
+  }
+  return fields;
+}
+const clean=s=>String(s??"").replace(/`|\*\*/g,"").replace(/\[([^\]]+)\]\([^)]+\)/g,"$1").trim();
+const groupNames=new Map(Object.entries({
+  layout:"器件布局",placement:"元件摆放",service:"阻容服务关系",connectivity:"网络连通",
+  slots:"隔离槽",power:"电源与回流",functional:"功能验收",release:"整板放行",
+  routing:"走线工艺",delivery:"交付文件",drc:"设计规则检查",timing:"时序与等长"
+}));
+const cells=s=>s.trim().replace(/^\||\|$/g,"").split("|").map(clean);
+const isSeparator=s=>/^\s*\|?[\s|:-]*---[\s|:-]*$/.test(s||"");
+function tableRules(text) {
+  const lines=text.split("\n");
+  const groups=[];
+  for(let i=0;i<lines.length-1;i++) {
+    if(!lines[i].includes("|")||!isSeparator(lines[i+1])) continue;
+    const headers=cells(lines[i]);
+    const points=headers.findIndex(x=>/^(?:分值|分数|满分|配分|权重|最高分|得分上限|points?|max(?:imum)?(?:[ _]score)?|weight|score)(?:[（( /%]|$)/i.test(x));
+    if(points<0) continue;
+    const rows=[];
+    for(let j=i+2;j<lines.length && lines[j].includes("|");j++) {
+      const cols=cells(lines[j]);
+      const limit=num(cols[points]?.replace(/\s*(分|%|pts?|points?)$/i,""));
+      if(!limit||limit<0||cols.some(x=>/^(合计|总计|总分|total)$/i.test(x))) continue;
+      const names=cols.filter((x,n)=>n!==points && x && !/^\d+[.、]?$/.test(x));
+      const headline=names.shift()||"分项 "+(rows.length+1);
+      const title=headline.split(/[。，；]/)[0].slice(0,38);
+      rows.push({id:"row"+rows.length,title,limit,rule:(names.length?names.join(" · "):headline),hasTitle:names.length>0,original:null});
+    }
+    if(rows.length) groups.push(rows);
+  }
+  const complete=groups.find(rows=>sum(rows.map(r=>r.limit))===100);
+  if(complete) return complete;
+  if(groups.length) return groups.sort((a,b)=>b.length-a.length)[0];
+  const formula=clean(lines.find(l=>/评分|总分|满分/.test(l)&&/\d+\s*分[^+＋\n]+[+＋]\s*\d+\s*分/.test(l))||"").split("。")[0];
+  const rows=Array.from(formula.matchAll(/(\d+(?:\.\d+)?)\s*分\s*([^+＋]+)/g),([,n,title],i)=>({id:"row"+i,title:title.trim(),limit:+n,rule:formula,original:null}));
+  return sum(rows.map(r=>r.limit))===100 ? rows : [];
+}
+function scoreRows(data) {
+  if(!data||typeof data!=="object") return [];
+  // In split rubrics "score" is a fraction, "points" is the weighted award.
+  if(Array.isArray(data.quality_rows) || Array.isArray(data.basic?.rows)) {
+    const weighted=[...(data.quality_rows||[]),...(data.basic?.rows||[])];
+    return scoreRows({items:weighted.map(row=>({...row,score:row.points??null}))});
+  }
+  const criteria=Array.isArray(data.criteria)&&data.groups?
+    data.criteria.map(row=>({...row,...data.groups[row.id]})):data.criteria;
+  const sources=[data.items,criteria,data.groups,data.stages,data.dimensions,data.breakdown,data.components,data.details,
+    data.scores,data.score_items,data.rubric,data.sections,data.subscores,data.categories,data.checks,data.rules,data.rows,data];
+  for(const source of sources) {
+    if(!source || typeof source!=="object") continue;
+    const rows=[];
+    for(const [key,v] of Object.entries(source)) {
+      if(!v || typeof v!=="object"||Array.isArray(v)||v.enabled===false||v.status==="disabled") continue;
+      const limit=num(v.max_score??v.max??v.maximum??v.max_points??v.full_score??v.maxScore??v.maxPoints??v.weight??v.possible);
+      if(!(limit>0)) continue;
+      const id=String(v.id??v.key??v.code??v.criterion_id??key);
+      const rule=clean(v.criterion_text??v.expert_text??v.expert_original??v.expert_criterion??v.criterion??v.description??v.rule??v.requirement??v.check);
+      const original=num(v.points??v.score??v.awarded??v.earned??v.value??v.actual_score??v.awarded_points);
+      const method=v.measurement_method??(typeof v.measurement==="string"?v.measurement:null)??(v.anchors?Object.entries(v.anchors).map(([grade,detail])=>grade+"　"+detail).join("\n"):"");
+      rows.push({id,title:clean(v.title??v.name??v.label),limit,rule,method:clean(method),original,raw:data.stages?.[id]?{...v,stage:data.stages[id]}:v});
+    }
+    if(rows.length) return rows;
+  }
+  return [];
+}
+function combineRows(data,publicRows,template) {
+  let rows=scoreRows(data);
+  if(!rows.length) {
+    const explicit=Object.entries(data).filter(([k,v])=>/_points_out_of_\d+$/.test(k)&&num(v)!==null);
+    const selected=explicit.filter(([key])=>publicRows.some(r=>r.limit===+key.split("_").pop()));
+    if(selected.length && sum(selected.map(([key])=>+key.split("_").pop()))===(num(data.maximum)??100)){
+      rows=selected.map(([key,n])=>({id:key,limit:+key.split("_").pop(),original:+n}));
+    }
+  }
+  if(!rows.length) {
+    const candidates=template.length?template:publicRows;
+    const scores=data.scores??data.items??data.breakdown??data.criteria??{};
+    return candidates.map(r=>{
+      const v=Object.hasOwn(scores,r.id)?scores[r.id]:null;
+      const original=num(v?.score??v?.earned??v?.points??v);
+      return {...r,original,raw:v??undefined};
+    });
+  }
+  // Reordered groups can have repeated weights. Resolve labelled rows first.
+  const aligned=rows.length===publicRows.length && rows.every((r,i)=>{
+    const distinct=publicRows.filter(o=>o.limit===r.limit).length===1;
+    return distinct || publicRows[i].limit===r.limit;
+  });
+  const seen=new Set();
+  return rows.map((r,i)=>{
+    const options=publicRows.filter(o=>o.limit===r.limit);
+    const named=options.find(o=>o.id===r.id||o.title===r.title||o.title.startsWith(r.id+" "));
+    const match=named??(options.length===1?options[0]:aligned?publicRows[i]:null);
+    const other=template.find(o=>o.id===r.id && o.limit===r.limit);
+    const groupTitle=match?.hasTitle===false?groupNames.get(r.id.toLowerCase()):"";
+    const title=r.title||groupTitle||match?.title||other?.title||groupNames.get(r.id.toLowerCase())||r.rule?.split(/[。；]/)[0].slice(0,42)||r.id;
+    const id=seen.has(r.id)?r.id+"-"+i:r.id;
+    seen.add(id);
+    return {...r,id,title,rule:r.rule||match?.rule||other?.rule||"",method:r.method||match?.method||other?.method||""};
+  });
+}
+function relative(list,prefix) {
+  return list.filter(f=>f.path.startsWith(prefix)).map(f=>({...f,path:f.path.slice(prefix.length)}));
+}
+function findFile(files,pattern) {return files.find(f=>pattern.test(f.path))}
+async function readJSON(file,errors) {
+  if(!file) return {};
+  try {return JSON.parse(await file.text())??{}}
+  catch(e){errors.push("读取失败 "+file.path+" · "+e.message);return {}}
+}
+const boardFile=f=>/\.kicad_pcb$/i.test(f.path) && !/(?:^|\/)(?:~|\.|[^/]+-backups\/)/.test(f.path);
+const excluded=/(^|\/)(tests?|verifier\/(?:trusted|validation)|runtime|input|environment|solution|gold|reference|initial|starter|review|参考解|起始板|预检证据|评审证据|历史[^/]*|模板|校准|oracle|nop|__MACOSX)(\/|$)/i;
+const recordPath=/(^|\/)(?:score\.json|scores\.json|run\.json|reward\.txt|reward\.json|result\.json)$/i;
+function paperGroups(list,label,allowBare) {
+  // A job can have sibling output/ and verifier/ directories, or a single submission/ tree.
+  const groups=new Map();
+  const files=list.filter(f=>!excluded.test(f.path));
+  const keys=new Set();
+  for(const f of files) {
+    if(!recordPath.test(f.path)) continue;
+    let root=parent(f.path).replace(/(?:logs\/)?verifier\/$|(?:reports|results|评分原始记录|评分记录)\/$/i,"");
+    if(/(^|\/)(?:submission|submissions|answers|papers)\/$/i.test(root) && /\/run\.json$/i.test(f.path)) continue;
+    if(/result\.json$/i.test(f.path) && !files.some(g=>g.path.startsWith(root)&&boardFile(g))) continue;
+    keys.add(root);
+  }
+  for(const key of [...keys]) {
+    const inJob=key.match(/^(.*?)(?:artifacts\/)?(?:output|submission)\/$/i);
+    if(inJob && keys.has(inJob[1])) keys.delete(key);
+  }
+  const ordered=[...keys].sort((a,b)=>b.length-a.length);
+  for(const f of files) {
+    let root=ordered.find(k=>f.path.startsWith(k));
+    if(root===undefined && boardFile(f)) {
+      root=parent(f.path).replace(/(?:(?:project|engineering|output|artifacts|original-output|submission|pcb)\/)+$/i,"");
+      if(!root && !allowBare && !/^(?:submissions?|answers|papers|output|artifacts)\//i.test(f.path)) continue;
+    }
+    if(root===undefined) continue;
+    if(!groups.has(root)) groups.set(root,[]);
+    groups.get(root).push(f);
+  }
+  const output=[];
+  for(const [root,items] of groups) {
+    const boards=items.filter(boardFile);
+    const name=last(root.slice(0,-1))||label||"答卷";
+    const score=items.some(f=>recordPath.test(f.path) && !/result\.json$/i.test(f.path));
+    if(!boards.length && !score) continue;
+    if(boards.length>1 && !score && boards.every(f=>parent(f.path)===root)) {
+      for(const b of boards) output.push({name:last(b.path).replace(/\.kicad_pcb$/i,""),files:[b],boards:[b]});
+    } else output.push({name,files:items,boards});
+  }
+  return output.sort((a,b)=>collate.compare(a.name,b.name));
+}
+async function identifyTask(files,label,extra,errors) {
+  const config=findFile(files,/^task\.toml$/i);
+  const toml=tomlFields(config?await config.text():"");
+  const prompt=findFile(files,/^instruction\.md$/i);
+  const instruction=prompt?await prompt.text():"";
+  const start=files.filter(f=>boardFile(f)&&/^(environment|input|starter|initial)\//i.test(f.path));
+  const gold=files.filter(f=>boardFile(f)&&/^(solution|gold|reference)\//i.test(f.path));
+  const docs=files.filter(f=>/^(?!tests\/|verifier\/|runtime\/|submission\/|solution\/|gold\/).*\.md$/i.test(f.path));
+  const notes=docs.filter(f=>/评分|给分|验收|rubric|scoring|criteria/i.test(last(f.path)));
+  const text=[instruction];
+  for(const f of notes) text.push(await f.text());
+  let publicRows=tableRules(text.join("\n"));
+  const rubricFile=findFile(files,/(?:^|\/)(?:rubric|criteria|scoring_rules|评分规则)\.json$/i);
+  const rubric=await readJSON(rubricFile,errors);
+  const basicFile=findFile(files,/(^|\/)rubrics\/basic\.json$/i);
+  const qualityFile=findFile(files,/(^|\/)rubrics\/quality\.json$/i);
+  const jsonRows=[...scoreRows(await readJSON(qualityFile,errors)),...scoreRows(await readJSON(basicFile,errors))];
+  if(jsonRows.length) publicRows=jsonRows;
+  else if(!publicRows.length) publicRows=scoreRows(rubric);
+  const refScore=findFile(files,/^(?:gold|solution)\/(?:.*\/)?score\.json$/i)||
+    findFile(extra,/^(?!.*历史)(?:.*\/)?(?:oracle|gold)\/score\.json$/i);
+  const reference=await readJSON(refScore,errors);
+  const template=combineRows(reference,publicRows,[]);
+  const groups=paperGroups(files,label,!config);
+  for(const score of files.filter(f=>/^verifier\/validation\/机评\/[^/]+\/score\.json$/.test(f.path))){
+    const dir=parent(score.path);
+    const name=dir.split("/").at(-2);
+    const records=files.filter(f=>f.path.startsWith(dir));
+    const identity=records.find(f=>f.path===dir+"identity.json");
+    const run=await readJSON(identity,errors);
+    const old=groups.find(g=>g.name===name);
+    const group={name,boards:old?.boards||[],files:records,identity:run,post:true};
+    if(old) groups.splice(groups.indexOf(old),1,group);
+    else groups.push(group);
+  }
+  const run=await readJSON(findFile(groups[0]?.files||[],/(^|\/)run\.json$/i),errors);
+  const id=toml["task.id"]||toml["task.name"]||toml.task_id||toml["metadata.task_id"]||run.task_id||label;
+  const title=clean(instruction.match(/^#\s+(.+)/m)?.[1]||toml["task.title"]||toml["task.description"]||toml.title||toml["metadata.description"]||last(id)||label);
+  const version=String(toml["task.version"]||toml.version||run.task_version||run.version||"");
+  const scale=num(toml["scoring.score_scale"]??toml["scoring.max_score"]??toml["task.max_score"]);
+  const key=await digest(JSON.stringify([id,version,instruction.trim(),publicRows.map(r=>[r.id,r.title,r.limit,r.rule])]));
+  const scorer=toml["task.scorer_version"]||toml["scoring.scorer_version"]||toml["scoring.scoring_version"]||toml["scoring.version"];
+  return {key,id,title,version,scale,files,config,answerVersion:toml["task.answer_version"],scorer,
+    instruction,docs,publicRows,template,refScore,reference,start,gold,groups,papers:[],errors};
+}
+async function makePaper(group,t) {
+  const {files,boards,name}=group;
+  const scoreFile=findFile(files,/(^|\/)score\.json$/i)||findFile(files,/(^|\/)scores\.json$/i);
+  const score=await readJSON(scoreFile,t.errors);
+  const run=group.identity||await readJSON(findFile(files,/(^|\/)run\.json$/i),t.errors);
+  const rewardFile=findFile(files,/(^|\/)reward\.(json|txt)$/i);
+  const resultFile=files.filter(f=>/(^|\/)result\.json$/i.test(f.path)).sort((a,b)=>a.path.split("/").length-b.path.split("/").length)[0];
+  const result=await readJSON(resultFile,t.errors);
+  const rewardData=rewardFile?await readJSON(rewardFile,t.errors):null;
+  const reward=num(score.reward??rewardData?.reward??num(rewardData)??result.reward??result.verifier_result?.rewards?.reward??run.reward);
+  const data=scoreFile?score:result;
+  const rows=combineRows(data,t.publicRows,t.template);
+  const max=num(data.max_score??data.maximum??data.max) || t.scale || sum(rows.map(r=>r.limit)) || 100;
+  let original=num(data.score??data.total_score??data.total??run.score);
+  if(original===null && rows.length && rows.every(r=>r.original!==null)) original=sum(rows.map(r=>r.original));
+  if(!rows.length) rows.push({id:"total",title:"整卷评分",limit:max,original,rule:"可根据题面手动设置分项及权重。"});
+  if(rows.length===1 && rows[0].limit===max && rows[0].original==null) rows[0].original=original;
+  const hashes=[];
+  for(const f of boards) hashes.push(await digest(await f.read()));
+  const scoreHash=scoreFile?await digest(await scoreFile.read()):null;
+  const expected=boardHash(run.board_sha256)||boardHash(data.pcb_sha256)||boardHash(data.board_sha256);
+  const link=group.post?[expected,run.batch_id,run.job,run.scoring_revision]:hashes;
+  const fingerprint=await digest(JSON.stringify([name,link,run.trial_id,run.task_version,scoreHash??data,reward,original,rows.map(r=>[r.id,r.limit])]));
+  const declared=[run.board_sha256,data.board_sha256,data.pcb_sha256].map(boardHash).filter(Boolean);
+  const mismatch=declared.some(hash=>hash!==expected || (hashes.length && !hashes.includes(hash))) ||
+    Boolean(group.post && (!expected || run.trial_id!==name || (run.task_id && String(run.task_id)!==String(t.id)) ||
+      (run.score_sha256 && run.score_sha256!==scoreHash)));
+  const paper={...group,original,max,rows,run,data,reward,hashes,fingerprint,mismatch,scoreFile,scoreHash,expected};
+  paper.record=freshRecord(paper);
+  if(t.override) applyDefinitions(paper,t.override,false);
+  return paper;
+}
+function freshRecord(paper) {
+  return {items:paper.rows.map(()=>({value:"",note:"",photos:[]})),overall:"",adjusted:"",custom:null};
+}
+
+
+let tasks=[],task,paper,tab="grade",database,saveProblem=false;
+const saved=new Map();
+const ready=new Promise(resolve=>{
+  try {
+    const request=indexedDB.open("pcb-expert-grading-v1",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("reviews");
+    request.onsuccess=()=>{database=request.result;resolve()};
+    request.onerror=request.onblocked=()=>resolve();
+  } catch {resolve()}
+});
+function draftKey(t,p){return (t.archived?"three-set-v1:":"")+t.key+":"+p.fingerprint}
+async function restoreDraft(t,p) {
+  const key=draftKey(t,p);
+  await ready;
+  let record=saved.get(key);
+  if(!record && database) {
+    record=await new Promise(resolve=>{
+      const r=database.transaction("reviews").objectStore("reviews").get(key);
+      r.onsuccess=()=>resolve(r.result);
+      r.onerror=()=>resolve();
+    });
+  }
+  if(record && validateRecord(p,record)) {p.record=record;p.local=true}
+}
+function status(text,error=false) {
+  $("status").className=error?"error":"";
+  $("status").textContent=text;
+}
+let writeIndex=0;
+function save(p=paper) {
+  p.unsaved=true;
+  const key=draftKey(task,p);
+  const index=++writeIndex;
+  p.record.editedAt=new Date().toISOString();
+  saved.set(key,p.record);
+  const fail=()=>{
+    saveProblem=true;
+    status("仅本次有效，请导出 JSON",true);
+  };
+  if(!database) return fail();
+  try {
+    const tx=database.transaction("reviews","readwrite");
+    tx.objectStore("reviews").put(p.record,key);
+    tx.oncomplete=()=>{if(index===writeIndex && !saveProblem) status("已暂存")};
+    tx.onabort=tx.onerror=fail;
+  } catch {fail()}
+}
+async function addGroups(t,groups) {
+  const added=[];
+  for(const group of groups) {
+    $("veil").textContent="正在读取 "+group.name;
+    const p=await makePaper(group,t);
+    if(t.papers.some(x=>x.fingerprint===p.fingerprint)) continue;
+    const post=t.papers.filter(x=>x.post);
+    if(post.length && !p.post && p.boards.length) {
+      const matching=post.filter(x=>p.hashes.includes(x.expected));
+      const trial=p.run.trial_id||p.name;
+      const target=matching.find(x=>x.name===trial) || (!p.run.trial_id && !post.some(x=>x.name===trial) && matching.length===1 ? matching[0] : null);
+      if(!target || target.mismatch || p.run.model && target.run.model && p.run.model!==target.run.model ||
+          p.run.job && target.run.job && p.run.job!==target.run.job) {
+        t.errors.push(p.name+" 与本题试次、模型或 PCB 摘要不符，已跳过");
+        continue;
+      }
+      const index=p.hashes.indexOf(target.expected);
+      const linked={...target,boards:[p.boards[index]],hashes:[p.hashes[index]]};
+      t.papers[t.papers.indexOf(target)]=linked;
+      added.push(linked);
+      continue;
+    }
+    let suffix=2;
+    while(t.papers.some(x=>x.name===p.name)) p.name=group.name+" ("+(suffix++)+")";
+    await restoreDraft(t,p);
+    if(p.record.custom && p.record.shareRules) t.override=p.record.custom;
+    t.papers.push(p);
+    added.push(p);
+  }
+  return added;
+}
+function sourceName(path) {return last(path.replace(/\/$/,"")).replace(/\.zip$/i,"")}
+async function readSource(source,errors,appendMode) {
+  const result=[];
+  const list=source.list;
+  const roots=list.filter(f=>/(^|\/)task\.toml$/i.test(f.path)&&!/(^|\/)(runtime|tests|verifier|environment|solution|\.git)\//i.test(f.path))
+    .map(f=>parent(f.path)).filter(root=>list.some(f=>f.path===root+"instruction.md"||f.path.startsWith(root+"environment/")||f.path.startsWith(root+"input/")));
+  const heads=source.bound?.roots||roots.filter(root=>!roots.some(other=>root!==other && root.startsWith(other)));
+  if(source.bound && heads.some(root=>!roots.includes(root))) throw Error("预载题目缺少配置或题面。");
+  if(!heads.length && !appendMode) {
+    for(const f of list) {
+      if(/(^|\/)instruction\.md$/i.test(f.path) && !excluded.test(f.path)) heads.push(parent(f.path));
+    }
+  }
+  if(!heads.length) {
+    const groups=paperGroups(list,source.name,true);
+    if(groups.length) result.push({groups,source});
+    return result;
+  }
+  for(const root of heads) {
+    const files=relative(list,root);
+    const t=await identifyTask(files,sourceName(root)||source.name,heads.length===1?list:[],errors);
+    t.root=root;
+    t.source=source;
+    const sessionPath=root.replace(/tasks\/[^/]+\/$/, "")+"grading-session.json";
+    const sessionFile=list.find(f=>f.path===sessionPath);
+    if(sessionFile) {
+      const session=JSON.parse(await sessionFile.text());
+      if(session.format!=="pcb-grading-session/1" || session.task_id!==t.id || session.task_version!==t.version ||
+        session.scorer_version!==t.scorer || !Array.isArray(session.expected) || !Array.isArray(session.available) ||
+        !boardHash(session.candidate) || session.available.some(id=>!session.expected.includes(id))) {
+        throw Error("阅卷委托与本题版本或清单不符。");
+      }
+      t.session=session;
+      t.key=await digest(JSON.stringify([t.key,session.candidate]));
+    }
+    t.configHash=t.config?await digest(await t.config.read()):"";
+    const material=source.bound?.materials[root];
+    if(material) await bindArchive(t,material);
+    if(heads.length===1 && root) {
+      const siblings=list.filter(f=>!f.path.startsWith(root));
+      const external=siblings.filter(f=>/(^|\/)(submissions?|answers|jobs|trials|答卷|实卷|模型成品|模型答卷|作答结果)\//i.test(f.path));
+      t.groups.push(...paperGroups(external,source.name,false));
+    }
+    result.push({t,groups:t.groups,source});
+  }
+  return result;
+}
+async function sourcesFor(entries) {
+  const sources=[],loose=[];
+  for(const {file,path} of entries) {
+    if(/\.zip$/i.test(path) && !path.includes("/")) {
+      sources.push({name:sourceName(path),list:await unzip(file)});
+    } else loose.push(entry(path,file.size,async()=>new Uint8Array(await file.arrayBuffer())));
+  }
+  if(loose.length) {
+    const root=loose[0].path.split("/")[0]+"/";
+    const folder=loose.every(f=>f.path.startsWith(root));
+    const list=folder?relative(loose,root):loose;
+    if(list.every(f=>/\.zip$/i.test(f.path))) {
+      for(const f of list) sources.push({name:sourceName(f.path),list:await unzip(new Blob([await f.read()]))});
+    } else sources.push({name:folder?sourceName(root):last(loose[0].path).replace(/\.\w+$/,""),list});
+  }
+  return sources;
+}
+let importing=false;
+async function importEntries(entries,appendMode=false,sources=null) {
+  if((!entries.length&&!sources)||importing) return;
+  importing=true;
+  $("veil").hidden=false;
+  $("veil").textContent="正在读取题包目录…";
+  try {
+    const errors=[],found=[];
+    for(const source of sources||await sourcesFor(entries)) found.push(...await readSource(source,errors,appendMode));
+    const primary=found.filter(x=>x.t);
+    const separate=found.filter(x=>!x.t);
+    if(!primary.length && !separate.length) throw Error("没有找到题目或答卷。请选择含 task.toml 和 instruction.md 的题包、答卷目录或 .kicad_pcb 文件。");
+    if(appendMode && task) {
+      if(task.session) throw Error("委托阅卷使用已核验的原板，追加答卷请由出题方更新本批目录。");
+      const groups=found.flatMap(x=>x.groups);
+      if(!groups.length) throw Error("这份文件中没有找到可追加的答卷。");
+      const clone={...task,papers:[...task.papers],errors};
+      const added=await addGroups(clone,groups);
+      if(!added.length) {if(errors.length) throw Error(errors.join(" · "));tell("这些答卷已经导入");return}
+      task.papers=clone.papers;
+      task.errors=errors;
+      selectTask(task,added[0]);
+      tell("已追加 "+added.length+" 份答卷");
+    } else {
+      if(!primary.length) {
+        const first=separate.shift();
+        const t=await identifyTask(first.source.list,first.source.name,[],errors);
+        primary.push({...first,t});
+      }
+      const next=[];
+      for(const {t,groups} of primary) {
+        const existing=next.find(x=>x.key===t.key && x.source===t.source && x.root===t.root);
+        if(existing) existing.groups.push(...groups);
+        else next.push(t);
+      }
+      if(next.length>1 && separate.length) throw Error("本批有多道题和单独的答卷。请先打开题包，切换到对应题目后点「追加答卷」。");
+      next[0].groups.push(...separate.flatMap(x=>x.groups));
+      for(const t of next) {
+        await addGroups(t,t.groups.sort((a,b)=>Number(!!b.post)-Number(!!a.post)));
+        if(t.session && (t.papers.length!==t.session.available.length ||
+          t.session.available.some(id=>!t.papers.some(p=>p.post&&p.name===id&&!p.mismatch&&p.hashes[0]===p.expected)))) {
+          throw Error("委托中的答卷、机评或 PCB 摘要不匹配，请重新核对阅卷目录。");
+        }
+        await recoverPackage(t);
+        if(!t.papers.length) {
+          // Use an editable blank sheet for pre-rollout tasks. Never treat an oracle as a submission.
+          await addGroups(t,[{name:"空白评分表",boards:[],files:[],blank:true}]);
+        }
+      }
+      tasks=next;
+      selectTask(tasks[0]);
+      tell("已打开 "+tasks.length+" 道题，共 "+sum(tasks.map(t=>t.papers.filter(p=>!p.blank).length))+" 份答卷");
+    }
+    if(errors.length) dialog("部分材料读取失败",errors.map(escapeHTML).join("<br>"));
+  } catch(e) {problem(e)}
+  finally {importing=false;$("veil").hidden=true}
+}
+let appendNext=false;
+function chooseFiles(folder=false,append=false) {
+  appendNext=append;
+  const el=$(folder?"folder":"files");
+  el.value="";
+  el.click();
+}
+for(const id of ["files","folder"]) $(id).onchange=e=>importEntries(Array.from(e.target.files,file=>({file,path:file.webkitRelativePath||file.name})),appendNext);
+$("pick").onclick=()=>chooseFiles();
+$("directory").onclick=()=>chooseFiles(true);
+$("help").onclick=()=>dialog("导入与续评",`<div class="doc">
+  <h3>选择题包</h3><p>打开 ZIP 或解压后的目录。可一次选择多个 ZIP。支持 Harbor 单题、含 tasks/ 的多题包和单独的审阅包。推荐使用新版 Edge 或 Chrome。</p>
+  <h3>追加答卷</h3><p>专家 POST 只有机评时，请以试次和 PCB 摘要匹配归档答卷。打开题目后点「追加答卷」，可选作业文件夹、答卷 ZIP 或单块 KiCad 板。按卷放置 PCB、score.json 和 run.json，可以一并读取原分与证据。</p>
+  <h3>逐卷保存</h3><p>在成绩汇总勾选答卷，点击保存。每份答卷单独列出新增文件和完整路径。确认后由本机服务写入对应题目。有异议可跳过本卷或本题，草稿保留供续评。</p>
+  <h3>下次接着评</h3><p>重新打开上次保存的阅卷目录，并提供外部追加的原卷。网页按版本和指纹恢复分数、意见和截图。换电脑前可在「报告与备份」另存完整 JSON。</p>
+  <p>网页读取现有成绩。只提供验证脚本的题目可自行设置分项。板图按文件中已保存的几何和填充显示。</p></div>`);
+$("append").onclick=()=>choices("追加到当前题目",[
+  ["zip","选择答卷","可多选 ZIP、KiCad 板或评分文件",()=>chooseFiles(false,true)],
+  ["folder","打开答卷文件夹","可含多卷，每卷有独立的输出与评分记录",()=>chooseFiles(true,true)]
+],'<small>当前题目 · '+escapeHTML(task.title)+'</small>');
+$("imports").onclick=()=>choices("导入材料",[
+  ["zip","打开新题包","选择一个或多个 ZIP，也可选择单块 PCB",()=>chooseFiles()],
+  ["folder","打开题包文件夹","自动定位目录中的单题或多题",()=>chooseFiles(true)],
+  ...(task?.session?[]:[["plus","追加当前题目的答卷","保留已打开的答卷和评分记录",()=>$("append").click()]]),
+  ["file","恢复评分 JSON","在当前题目中恢复分数、意见和附图",()=>{$("backup").value="";$("backup").click()}],
+  ["help","导入与续评","查看支持的目录和续评方式",()=>$("help").click()]
+]);
+async function dropped(node,path="") {
+  if(node.isFile) {
+    const file=await new Promise((ok,fail)=>node.file(ok,fail));
+    return [{file,path:path+file.name}];
+  }
+  const reader=node.createReader(),items=[];
+  while(true) {
+    const batch=await new Promise((ok,fail)=>reader.readEntries(ok,fail));
+    if(!batch.length) return items;
+    for(const child of batch) items.push(...await dropped(child,path+node.name+"/"));
+  }
+}
+window.ondragover=e=>{
+  if(!e.dataTransfer.types.includes("Files")) return;
+  e.preventDefault();
+  $("dragover").hidden=false;
+};
+window.ondragleave=e=>{if(!e.relatedTarget) $("dragover").hidden=true};
+window.ondrop=async e=>{
+  e.preventDefault();
+  $("dragover").hidden=true;
+  if($("modal").open||importing) return;
+  try {
+    const roots=Array.from(e.dataTransfer.items,i=>i.webkitGetAsEntry?.()).filter(Boolean);
+    const files=roots.length?(await Promise.all(roots.map(n=>dropped(n)))).flat():Array.from(e.dataTransfer.files,file=>({file,path:file.name}));
+    if(task) choices("将文件导入到哪里？",[
+      ["plus","追加为当前题目的答卷",escapeHTML(task.title),()=>importEntries(files,true)],
+      ["folder","打开新题包","在同一浏览器可重新导入原题续评",()=>importEntries(files)]
+    ]);
+    else await importEntries(files);
+  } catch(err){problem(err)}
+};
+
+
+// This function also runs inside a worker. Consume one top-level KiCad object at a time.
+function parseBoard(bytes) {
+  const text=new TextDecoder().decode(bytes);
+  if(!/^\s*\(kicad_pcb\b/.test(text)) throw Error("无法识别 KiCad PCB 格式");
+  const layers=[],tracks=[],pads=[],zones=[],edges=[],refs=[],nets=new Map(),contours=[];
+  const field=(o,k)=>o.find(v=>Array.isArray(v)&&v[0]===k);
+  const value=(o,k)=>field(o,k)?.[1];
+  const children=(o,k)=>o.filter(v=>Array.isArray(v)&&v[0]===k);
+  const point=(o,k)=>{const v=field(o,k);return v?[+v[1],+v[2]]:null};
+  function net(o) {
+    const n=field(o,"net");
+    return n ? n[2]??nets.get(n[1])??n[1] : "";
+  }
+  function readEdge(o,transform=p=>p) {
+    if(value(o,"layer")!=="Edge.Cuts") return;
+    const type=o[0].slice(3);
+    const pts=[];
+    if(type==="poly") {
+      for(const xy of children(field(o,"pts")||[],"xy")) pts.push(transform([+xy[1],+xy[2]]));
+      if(pts.length) pts.push(pts[0]);
+    } else if(type==="rect") {
+      const [x,y]=point(o,"start"),[x2,y2]=point(o,"end");
+      for(const p of [[x,y],[x2,y],[x2,y2],[x,y2],[x,y]]) pts.push(transform(p));
+    } else if(type==="circle"||type==="arc"||type==="line") {
+      for(const k of ["center","start","mid","end"]) {
+        const p=point(o,k);
+        if(p) pts.push(transform(p));
+      }
+    }
+    if(pts.length>1) edges.push({type,pts});
+  }
+  function footprint(o) {
+    const at=field(o,"at")||field(o,"position");
+    if(!at) return;
+    const x=+at[1],y=+at[2],angle=-(+at[3]||+value(o,"angle")||0)*Math.PI/180;
+    const c=Math.cos(angle),s=Math.sin(angle);
+    const pos=([dx,dy])=>[x+c*dx-s*dy,y+s*dx+c*dy];
+    const ref=children(o,"property").find(v=>v[1]==="Reference")?.[2]||children(o,"fp_text").find(v=>v[1]==="reference")?.[2]||"";
+    refs.push({x,y,ref,layer:value(o,"layer")});
+    for(const p of children(o,"pad")) {
+      const local=field(p,"at"),size=point(p,"size");
+      if(!local||!size) continue;
+      const [px,py]=pos([+local[1],+local[2]]);
+      const drill=field(p,"drill");
+      const hole=drill?+(drill[1]==="oval"?drill[2]:drill[1])||0:0;
+      const copper=field(p,"layers")?.slice(1).filter(v=>typeof v==="string" && v.endsWith(".Cu"))||[];
+      if(!copper.length&&!hole) continue;
+      pads.push({x:px,y:py,w:size[0],h:size[1],angle:-(+local[3]||0)*Math.PI/180,shape:p[3],
+        hole,layers:copper,net:net(p),ref,no:p[1]});
+    }
+    for(const fp of o) if(Array.isArray(fp)&&fp[0]?.startsWith("fp_")) readEdge(fp,pos);
+  }
+  function consume(o) {
+    switch(o[0]) {
+      case "layers":
+        for(const l of o.slice(1)) if(l[1]?.endsWith(".Cu")) layers.push(l[1]);
+        break;
+      case "net": if(o.length>2) nets.set(o[1],o[2]);break;
+      case "footprint":case "module":footprint(o);break;
+      case "segment":case "arc": {
+        const a=point(o,"start"),b=point(o,"end");
+        if(a&&b) tracks.push({a,b,mid:point(o,"mid"),width:+value(o,"width")||.15,net:net(o),layer:value(o,"layer")});
+        break;
+      }
+      case "via": {
+        const p=point(o,"at"),size=+value(o,"size")||.6;
+        if(!p) break;
+        const span=field(o,"layers")?.slice(1)||[];
+        const lo=layers.indexOf(span[0]),hi=layers.indexOf(span[1]);
+        pads.push({x:p[0],y:p[1],w:size,h:size,hole:+value(o,"drill")||size*.42,angle:0,shape:"circle",
+          layers:lo>=0&&hi>=0?layers.slice(Math.min(lo,hi),Math.max(lo,hi)+1):["*.Cu"],net:net(o),via:true});
+        break;
+      }
+      case "zone": {
+        const copper=field(o,"layers")?.slice(1)||[value(o,"layer")];
+        const copperLayers=copper.includes("*.Cu")?layers:copper.filter(l=>typeof l==="string"&&l.endsWith(".Cu"));
+        if(!field(o,"keepout")) for(const poly of children(o,"polygon")) {
+          const pts=children(field(poly,"pts")||[],"xy").map(pt=>[+pt[1],+pt[2]]);
+          for(const layer of copperLayers) for(let i=0;i<pts.length;i++) {
+            contours.push({a:pts[i],b:pts[(i+1)%pts.length],layer,net:net(o),width:0,boundary:true});
+          }
+        }
+        const filled=children(o,"filled_polygon");
+        const polygons=filled.length?filled:children(o,"polygon");
+        for(const poly of polygons) {
+          const coords=children(field(poly,"pts")||[],"xy");
+          if(coords.length<3) continue;
+          const xy=new Float32Array(coords.length*2);
+          for(let n=0;n<coords.length;n++) {xy[n*2]=+coords[n][1];xy[n*2+1]=+coords[n][2]}
+          const layer=value(poly,"layer")||value(o,"layer")||value(o,"layers");
+          if(layer?.endsWith(".Cu")) zones.push({xy,layer,net:net(o),filled:!!filled.length});
+        }
+        break;
+      }
+      default: if(o[0]?.startsWith("gr_")) readEdge(o);
+    }
+  }
+  const tokens=/\(|\)|"(?:\\.|[^"\\])*"|[^\s()"]+/g;
+  const stack=[];
+  let match;
+  while((match=tokens.exec(text))) {
+    const tok=match[0];
+    if(tok==="(") stack.push([]);
+    else if(tok===")") {
+      const o=stack.pop();
+      if(stack.length===1) consume(o);
+      else if(stack.length) stack[stack.length-1].push(o);
+    } else if(stack.length) stack[stack.length-1].push(tok[0]==='"'?tok.slice(1,-1).replace(/\\(["\\])/g,"$1"):tok);
+  }
+  if(stack.length) throw Error("PCB 文件缺少结束括号");
+  if(!layers.length) layers.push("F.Cu","B.Cu");
+  return {layers,tracks,pads,zones,refs,edges,contours};
+}
+// Compare copper geometry, ignoring UUIDs, drawing direction and collinear splits.
+let emphasize=true;
+const nm=value=>Math.round(value*1e6);
+function lineIndex(t) {
+  const [x,y]=t.a.map(nm),[x2,y2]=t.b.map(nm);
+  let dx=x2-x,dy=y2-y;
+  if(dx===0 && dy===0) return null;
+  let a=Math.abs(dx),b=Math.abs(dy);
+  while(b) [a,b]=[b,a%b];
+  if(dx<0 || (!dx && dy<0)) a=-a;
+  dx/=a;dy/=a;
+  const off=BigInt(dx)*BigInt(y)-BigInt(dy)*BigInt(x);
+  const key=[t.net,t.layer,nm(t.width),dx,dy,String(off)].join('\t');
+  const horizontal=Math.abs(dx)>=Math.abs(dy);
+  return {key,from:horizontal?x:y,to:horizontal?x2:y2};
+}
+function arcKey(t) {
+  const ends=[t.a,t.b].map(p=>p.map(nm).join(',')).sort();
+  return JSON.stringify([t.net,t.layer,nm(t.width),ends,t.mid.map(nm)]);
+}
+function viaKey(v) {
+  return JSON.stringify([v.net,nm(v.x),nm(v.y),nm(v.w),nm(v.hole),v.layers]);
+}
+function initialCopper(b) {
+  const lines=new Map(),arcs=new Set(),vias=new Set();
+  for(const t of [...b.tracks,...b.contours]) {
+    if(t.mid) {arcs.add(arcKey(t));continue}
+    const axis=lineIndex(t);
+    if(!axis) continue;
+    const {key,from,to}=axis;
+    if(!lines.has(key)) lines.set(key,[]);
+    lines.get(key).push([Math.min(from,to),Math.max(from,to)]);
+  }
+  for(const list of lines.values()) list.sort((a,b)=>a[0]-b[0]);
+  for(const p of b.pads) if(p.via) vias.add(viaKey(p));
+  return {lines,arcs,vias};
+}
+function additions(b,base) {
+  const tracks=[],contours=[];
+  for(const t of [...b.tracks,...b.contours]) {
+    if(t.mid) {
+      if(!base.arcs.has(arcKey(t))) tracks.push(t);
+      continue;
+    }
+    const axis=lineIndex(t);
+    if(!axis) continue;
+    const {key,from,to}=axis;
+    const target=t.boundary?contours:tracks;
+    let cursor=Math.min(from,to);
+    const end=Math.max(from,to);
+    const at=x=>t.a.map((v,i)=>v+(t.b[i]-v)*(x-from)/(to-from));
+    function gap(x) {
+      if(x>cursor) target.push({...t,a:at(cursor),b:at(x)});
+    }
+    for(const [a,z] of base.lines.get(key)||[]) {
+      if(z<=cursor) continue;
+      if(a>=end) break;
+      gap(a);
+      cursor=Math.max(cursor,z);
+      if(cursor>=end) break;
+    }
+    gap(end);
+  }
+  const vias=b.pads.filter(p=>p.via&&!base.vias.has(viaKey(p)));
+  return {tracks,contours,vias};
+}
+function drawChanges(ctx,b,selected,filter,zoom,showFill) {
+  const {tracks,contours,vias}=b.diff;
+  ctx.save();
+  const draw=(segments,boundary)=>{
+    ctx.setLineDash(boundary?[5/zoom,3/zoom]:[]);
+    for(const l of selected) {
+      ctx.strokeStyle=color(l,b);
+      for(const t of segments) {
+        if(t.layer!==l || (filter && !filter(t))) continue;
+        ctx.beginPath();ctx.moveTo(...t.a);
+        if(t.mid) arc(ctx,t.a,t.mid,t.b);
+        else ctx.lineTo(...t.b);
+        ctx.lineWidth=Math.max(t.width,(boundary?1.4:1.95)/zoom);
+        ctx.stroke();
+      }
+    }
+  };
+  ctx.globalAlpha=.82;
+  if(showFill) draw(contours,true);
+  ctx.globalAlpha=1;
+  draw(tracks,false);
+  for(const v of vias) {
+    if((filter && !filter(v))||(!v.layers.includes("*.Cu")&&!selected.some(l=>v.layers.includes(l)))) continue;
+    ctx.beginPath();
+    ctx.arc(v.x,v.y,Math.max(v.w/2,1.65/zoom),0,Math.PI*2);
+    ctx.fillStyle="#fcd678";ctx.fill();
+    ctx.beginPath();ctx.arc(v.x,v.y,v.hole/2,0,Math.PI*2);
+    ctx.fillStyle="#091321";ctx.fill();
+  }
+  ctx.restore();
+}
+function comparisonLabel(b,choice,fill) {
+  if(!b.diff || !emphasize) return "";
+  const {tracks,contours,vias}=b.diff;
+  const count=xs=>choice?xs.filter(t=>t.layer===choice).length:xs.length;
+  const holes=choice?vias.filter(p=>p.layers.includes(choice)||p.layers.includes("*.Cu")).length:vias.length;
+  const edge=fill&&count(contours)?" · 铜边 "+count(contours):"";
+  return "相对初始板 · 新增或改动 "+count(tracks)+" 段 · 过孔 "+holes+edge;
+}
+async function parseCached(file,id) {
+  if(file.geometry) return file.geometry;
+  if(cache.has(file)) return cache.get(file);
+  const bytes=await file.read();
+  if(id!==loadId) return;
+  const geo=await workerParse(bytes);
+  if(id!==loadId) return;
+  worker.terminate();worker=null;
+  cache.set(file,geo);
+  if(cache.size>4) cache.delete(cache.keys().next().value);
+  return geo;
+}
+
+
+const palette=["#fb736b","#f3c153","#9b89fb","#49d4a6","#f08dc0","#7ed4ea","#f59740","#83a1df"];
+const color=(l,b=geometry)=>l==="B.Cu"?"#54afff":l==="F.Cu"?palette[0]:palette[(b.layers.indexOf(l)-1)%(palette.length-1)+1]||"#9bc5cd";
+let geometry,visibleBoard,worker,loadId=0,animation=0;
+let viewX=0,viewY=0,scale=1,autoFit=true,showZones=true,showRefs=false,highlight="",layer="";
+const cache=new Map();
+const canvas=$("pcb");
+const boardCanvas=()=>({w:canvas.clientWidth,h:canvas.clientHeight});
+function arc(path,a,m,b) {
+  const x=m[0]-a[0],y=m[1]-a[1],u=b[0]-a[0],v=b[1]-a[1];
+  const d=2*(x*v-u*y);
+  if(Math.abs(d)<1e-10){path.lineTo(...b);return}
+  const cx=((x*x+y*y)*v-(u*u+v*v)*y)/d,cy=((u*u+v*v)*x-(x*x+y*y)*u)/d;
+  path.arc(a[0]+cx,a[1]+cy,Math.hypot(cx,cy),Math.atan2(-cy,-cx),Math.atan2(v-cy,u-cx),d<0);
+}
+function bounds(b,filter) {
+  let x=Infinity,y=Infinity,x2=-Infinity,y2=-Infinity;
+  function add(a,c,r=0){x=Math.min(x,a-r);y=Math.min(y,c-r);x2=Math.max(x2,a+r);y2=Math.max(y2,c+r)}
+  if(!filter && b.edges.length) {
+    for(const e of b.edges) {
+      if(e.type==="circle") {
+        const [a,c]=e.pts;add(...a,Math.hypot(a[0]-c[0],a[1]-c[1]));
+      } else for(const p of e.pts) add(...p);
+    }
+  } else {
+    for(const p of b.pads) if(!filter||filter(p)) add(p.x,p.y,Math.max(p.w,p.h)/2);
+    for(const t of b.tracks) if(!filter||filter(t)) {add(...t.a);add(...t.b);if(t.mid)add(...t.mid)}
+    for(const z of b.zones) if(!filter||filter(z)) for(let i=0;i<z.xy.length;i+=2) add(z.xy[i],z.xy[i+1]);
+    for(const r of b.refs) if(!filter||filter(r)) add(r.x,r.y);
+  }
+  return isFinite(x+x2+y+y2)?{x:(x+x2)/2,y:(y+y2)/2,w:Math.max(2,x2-x),h:Math.max(2,y2-y)}:null;
+}
+function fit(rect) {
+  const {w,h}=boardCanvas();
+  if(!rect||!w||!h) return;
+  scale=Math.min(w/rect.w,h/rect.h)*.9;
+  viewX=rect.x;viewY=rect.y;
+}
+function fitAll() {autoFit=true;if(geometry)fit(geometry.rect);queueDraw()}
+function queueDraw() {
+  if(animation) return;
+  animation=requestAnimationFrame(()=>{animation=0;renderBoard()});
+}
+function matching(b,query) {
+  const term=query.trim().toUpperCase();
+  if(!term) return null;
+  const exact=b.names.has(term);
+  return obj=>{
+    const ref=obj.ref?.toUpperCase(),net=obj.net?.toUpperCase();
+    return exact ? ref===term||net===term : !!(net?.includes(term)||ref?.includes(term));
+  };
+}
+function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
+  ctx.fillStyle="#0d1b29";ctx.fillRect(0,0,w,h);
+  const grid=10**Math.ceil(Math.log10(12/zoom))*zoom;
+  ctx.fillStyle="#24384a";
+  for(let i=(w/2-x*zoom)%grid;i<w;i+=grid) for(let j=(h/2-y*zoom)%grid;j<h;j+=grid) ctx.fillRect(i,j,1.2,1.2);
+  ctx.save();
+  ctx.translate(w/2,h/2);
+  ctx.scale(zoom,zoom);
+  ctx.translate(-x,-y);
+  ctx.lineJoin="round";ctx.lineCap="round";
+  for(const edge of b.edges) {
+    const pts=edge.pts;
+    ctx.beginPath();
+    if(edge.type==="circle") ctx.arc(...pts[0],Math.hypot(pts[1][0]-pts[0][0],pts[1][1]-pts[0][1]),0,Math.PI*2);
+    else {
+      ctx.moveTo(...pts[0]);
+      if(edge.type==="arc"&&pts.length===3) arc(ctx,...pts);
+      else for(const p of pts.slice(1)) ctx.lineTo(...p);
+    }
+    ctx.strokeStyle="#c4d2dd";ctx.lineWidth=Math.max(.04,1.2/zoom);ctx.stroke();
+  }
+  const inView=(a,c,r)=>Math.abs(a-x)<w/(2*zoom)+r && Math.abs(c-y)<h/(2*zoom)+r;
+  const diff=emphasize && b.diff;
+  const selected=choice?[choice]:[...b.layers].reverse();
+  if(showFill) for(const l of selected) for(const z of b.zones) {
+    if(z.layer!==l) continue;
+    if(!z.path) {
+      z.path=new Path2D();
+      for(let i=0;i<z.xy.length;i+=2) z.path.lineTo(z.xy[i],z.xy[i+1]);
+      z.path.closePath();
+    }
+    ctx.globalAlpha=filter?filter(z)?.50:.018:diff?(choice?.21:.065):choice?.48:.15;
+    ctx.strokeStyle=ctx.fillStyle=color(l,b);
+    if(z.filled) ctx.fill(z.path,"evenodd");
+    else {ctx.lineWidth=1/zoom;ctx.stroke(z.path)}
+  }
+  for(const pass of filter?[false,true]:[true]) {
+    ctx.globalAlpha=diff?(filter?(pass?.55:.05):.22):pass?1:.105;
+    for(const l of selected) {
+      ctx.strokeStyle=color(l,b);
+      for(const t of b.tracks) {
+        if(t.layer!==l || (filter && filter(t)!==pass)) continue;
+        if(!t.mid && !inView((t.a[0]+t.b[0])/2,(t.a[1]+t.b[1])/2,Math.max(Math.abs(t.a[0]-t.b[0]),Math.abs(t.a[1]-t.b[1]))/2+t.width)) continue;
+        ctx.beginPath();ctx.moveTo(...t.a);
+        if(t.mid) arc(ctx,t.a,t.mid,t.b);
+        else ctx.lineTo(...t.b);
+        ctx.lineWidth=Math.max(t.width,(filter&&pass?1.8:.62)/zoom);
+        ctx.stroke();
+      }
+    }
+    if(diff) ctx.globalAlpha=filter?(pass?.8:.065):.42;
+    for(const p of b.pads) {
+      if(!inView(p.x,p.y,p.w+p.h) || (choice && !p.layers.includes(choice) && !p.layers.includes("*.Cu")) || (filter&&filter(p)!==pass)) continue;
+      const r=Math.min(p.w,p.h)/2;
+      ctx.fillStyle=p.hole?"#e3c282":color(choice||p.layers[0],b);
+      ctx.beginPath();
+      if(p.shape==="circle") ctx.arc(p.x,p.y,r,0,Math.PI*2);
+      else {
+        ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.angle);
+        ctx.roundRect(-p.w/2,-p.h/2,p.w,p.h,p.shape==="oval"?r:p.shape==="roundrect"?r*.45:0);
+        ctx.restore();
+      }
+      ctx.fill();
+      if(p.hole) {ctx.fillStyle="#0d1b29";ctx.beginPath();ctx.arc(p.x,p.y,p.hole/2,0,Math.PI*2);ctx.fill()}
+      if(p.no && p.w*zoom>21 && p.h*zoom>15 && pass && !p.hole) {
+        ctx.font=`${Math.min(11/zoom,p.w/(p.no.length*.8))}px monospace`;
+        ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#11202e";ctx.fillText(p.no,p.x,p.y);
+      }
+    }
+  }
+  ctx.globalAlpha=1;
+  if(diff) drawChanges(ctx,b,selected,filter,zoom,showFill);
+  if(labels||filter) for(const r of b.refs) {
+    if(!inView(r.x,r.y,1)||!r.ref||(filter&&!filter(r))||(choice && r.layer!==choice)) continue;
+    ctx.font=`bold ${12/zoom}px monospace`;ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.strokeStyle="#0b1828";ctx.lineWidth=3/zoom;ctx.strokeText(r.ref,r.x,r.y);
+    ctx.fillStyle="#fff";ctx.fillText(r.ref,r.x,r.y);
+  }
+  ctx.restore();
+}
+function drawScale(ctx,w,h) {
+  const base=10**Math.floor(Math.log10(90/scale));
+  const mm=[5,2,1].find(n=>n*base*scale<=90)*base;
+  const len=mm*scale;
+  ctx.save();ctx.translate(w-18,h-17);
+  ctx.fillStyle="#0d1b29d9";ctx.fillRect(-len-10,-23,len+20,32);
+  ctx.fillStyle=ctx.strokeStyle="#e8f5ff";ctx.font="11px Consolas,monospace";ctx.textAlign="center";
+  ctx.fillText((+mm.toPrecision(3))+" mm",-len/2,-8);
+  ctx.beginPath();ctx.moveTo(-len,-4);ctx.lineTo(-len,1);ctx.lineTo(0,1);ctx.lineTo(0,-4);ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+}
+function contextFor(c,w,h) {
+  const ratio=Math.min(devicePixelRatio||1,2);
+  c.width=Math.round(w*ratio);c.height=Math.round(h*ratio);
+  const ctx=c.getContext("2d");
+  ctx.scale(ratio,ratio);
+  return ctx;
+}
+function renderBoard() {
+  const {w,h}=boardCanvas();
+  if(!geometry||!w||!h||$("board").classList.contains("fold")) return;
+  if(autoFit) fit(geometry.rect);
+  const ctx=contextFor(canvas,w,h);
+  renderGeometry(ctx,geometry,w,h,viewX,viewY,scale,layer,matching(geometry,highlight),showZones,showRefs);
+  drawScale(ctx,w,h);
+  const description=comparisonLabel(geometry,layer,showZones);
+  $("viewInfo").textContent=[visibleBoard.label,highlight,layer||"全部铜层",description||geometry.tracks.length+" 段走线"].filter(Boolean).join("　");
+}
+function renderLayers() {
+  const ls=geometry?.layers||[];
+  $("layers").innerHTML=["",...ls].map((l,i)=>`<button data-layer="${i}" class="${layer===l?"on":""}">${l?'<i class="swatch" style="background:'+color(l)+'"></i>'+escapeHTML(l):"全部"}</button>`).join("")+
+    `<div class="grow"></div>${geometry?.diff?`<button id="diffmode" aria-pressed="${emphasize}" title="以本题初始板为基准。亮线是新增或改形走线，暗线是原有走线，金色亮点是新增过孔，虚线是铜区边界变化。" class="${emphasize?"on":""}">走线高亮 ${emphasize?"开":"关"}</button>`:""}<button id="zones" class="${showZones?"on":""}">铺铜</button><button id="refs" class="${showRefs?"on":""}">位号</button>`;
+  $("layers").querySelectorAll("[data-layer]").forEach((b,i)=>b.onclick=()=>{layer=ls[i-1]||"";renderLayers();queueDraw()});
+  if($("diffmode")) $("diffmode").onclick=()=>{emphasize=!emphasize;renderLayers();queueDraw()};
+  $("zones").onclick=()=>{showZones=!showZones;renderLayers();queueDraw()};
+  $("refs").onclick=()=>{showRefs=!showRefs;renderLayers();queueDraw()};
+}
+let boards=[];
+function boardMenu() {
+  boards=[];
+  const add=(files,label,owner=null)=>files.forEach((file,i)=>{
+    const more=files.length>1?" · "+(i+1)+" "+last(file.path):"";
+    boards.push({file,label:label+more,owner});
+  });
+  add(paper.boards,"当前卷 · "+paper.name,paper);
+  add(task.start,"初始板");add(task.gold,"参考板");
+  for(const p of visiblePapers()) if(p!==paper) add(p.boards,"对照 · "+p.name,p);
+  $("boardSelect").innerHTML=boards.map((b,i)=>`<option value="${i}">${escapeHTML(b.label)}</option>`).join("")||"<option>无板图</option>";
+  loadBoard(boards[0]);
+}
+function workerParse(bytes) {
+  return new Promise((resolve,reject)=>{
+    const code="onmessage=e=>{try{postMessage(("+parseBoard.toString()+")(e.data))}catch(err){postMessage({error:err.message})}}";
+    const url=URL.createObjectURL(new Blob([code],{type:"text/javascript"}));
+    worker=new Worker(url);
+    URL.revokeObjectURL(url);
+    worker.onmessage=e=>e.data.error?reject(Error(e.data.error)):resolve(e.data);
+    worker.onerror=e=>reject(Error(e.message||"解析线程失败"));
+    worker.postMessage(bytes,[bytes.buffer]);
+  });
+}
+async function loadBoard(b) {
+  const id=++loadId;
+  worker?.terminate();worker=null;
+  geometry=null;visibleBoard=b;
+  $("boardMsg").hidden=false;
+  $("boardMsg").textContent=b?"正在解析 "+last(b.file.path)+"…":"本题未附 KiCad 板图，可直接打分或追加答卷";
+  $("viewInfo").textContent="";
+  $("layers").innerHTML="";
+  if(!b) return;
+  try {
+    const start=task.start[0];
+    const geo=await parseCached(b.file,id);
+    if(id!==loadId) return;
+    if(b.owner && start && !geo.diff) {
+      $("boardMsg").textContent="正在比对初始板走线…";
+      const original=await parseCached(start,id);
+      if(id!==loadId) return;
+      original.copper??=initialCopper(original);
+      geo.diff=additions(geo,original.copper);
+    }
+    geo.rect=bounds(geo);
+    geo.names=new Map();
+    for(const obj of [...geo.tracks,...geo.pads,...geo.zones,...geo.refs]) {
+      for(const key of [obj.net,obj.ref]) if(key) geo.names.set(key.toUpperCase(),key);
+    }
+    geometry=geo;
+    if(!geo.layers.includes(layer)) layer="";
+    $("nets").innerHTML=Array.from(geo.names.values()).sort(collate.compare).map(n=>'<option value="'+escapeHTML(n)+'"></option>').join("");
+    $("boardMsg").hidden=true;
+    renderLayers();queueDraw();
+  } catch(e) {
+    if(id===loadId) $("boardMsg").textContent="板图读取失败 · "+e.message;
+  }
+}
+$("boardSelect").onchange=()=>loadBoard(boards[+$("boardSelect").value]);
+function focusNet(term) {
+  if(!geometry) return;
+  const filter=matching(geometry,term);
+  const box=filter?bounds(geometry,filter):null;
+  if(filter && !box) {tell("未找到匹配的网络或位号");return}
+  $("net").value=highlight=term.trim();
+  if(box) {autoFit=false;fit(box)}
+  queueDraw();
+}
+$("locate").onclick=()=>focusNet($("net").value);
+$("net").onkeydown=e=>{if(e.key==="Enter") $("locate").click()};
+$("net").onchange=()=>focusNet($("net").value);
+$("net").oninput=e=>{if(!e.target.value)focusNet("")};
+function zoomAt(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2) {
+  const old=scale;
+  scale=Math.max(.02,Math.min(3000,scale*factor));
+  autoFit=false;
+  viewX+=(x-canvas.clientWidth/2)*(1/old-1/scale);
+  viewY+=(y-canvas.clientHeight/2)*(1/old-1/scale);
+  queueDraw();
+}
+canvas.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0016),e.offsetX,e.offsetY)};
+$("plus").onclick=()=>zoomAt(1.4);
+$("minus").onclick=()=>zoomAt(1/1.4);
+$("fit").onclick=()=>{$("net").value=highlight="";fitAll()};
+canvas.ondblclick=$("fit").onclick;
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId);
+  const x=viewX,y=viewY;
+  canvas.onpointermove=ev=>{
+    autoFit=false;
+    viewX=x-(ev.clientX-e.clientX)/scale;viewY=y-(ev.clientY-e.clientY)/scale;
+    queueDraw();
+  };
+  canvas.onlostpointercapture=()=>canvas.onpointermove=null;
+};
+function fold(on) {
+  $("board").classList.toggle("fold",on);
+  $("handle").hidden=on;
+  $("fold").innerHTML=icon(on?"down":"up")+'<span class="long">'+(on?"展开看板":"PCB 看板")+'</span>';
+  queueDraw();
+}
+$("fold").onclick=()=>fold(!$("board").classList.contains("fold"));
+function setHeight(h) {
+  $("board").style.height=Math.max(140,Math.min(h,$("main").clientHeight-145))+"px";
+}
+$("expand").onclick=()=>{
+  if($("board").clientHeight>$("main").clientHeight*.66) $("board").style.height="";
+  else setHeight($("main").clientHeight*.76);
+};
+$("handle").onpointerdown=e=>{
+  const h=$("board").clientHeight;
+  $("handle").setPointerCapture(e.pointerId);
+  $("handle").onpointermove=ev=>setHeight(h+ev.clientY-e.clientY);
+  $("handle").onlostpointercapture=()=>$("handle").onpointermove=null;
+};
+new ResizeObserver(queueDraw).observe(canvas);
+window.addEventListener("resize",()=>{if(task&&$("board").style.height)setHeight(parseFloat($("board").style.height))});
+
+
+const rules=p=>p.record.custom||p.rows;
+function stats(p) {
+  const rows=rules(p),items=p.record.items;
+  const values=items.map(item=>num(item.value));
+  const count=values.filter(n=>n!==null).length;
+  const partial=sum(values.filter(n=>n!==null));
+  const max=sum(rows.map(r=>r.limit));
+  const adjusted=num(p.record.adjusted);
+  const invalid=values.some((v,i)=>v!==null&&(v<0||v>rows[i].limit))||adjusted!==null&&(adjusted<0||adjusted>max);
+  const complete=!invalid && count===rows.length;
+  const total=complete?adjusted??partial:null;
+  return {count,partial,max,complete,invalid,total,adjusted};
+}
+const modelHidden=p=>/deep[-_ ]?seek|dpsk|深度求索/i.test([p.name,p.run.model].join(" "));
+function visiblePapers(t=task) {
+  if(t.session) return t.papers.filter(p=>t.session.available.includes(p.name));
+  if(t.source?.bound && $("showAll").checked) return t.papers;
+  return t.papers.some(p=>!p.blank&&!modelHidden(p))?t.papers.filter(p=>!modelHidden(p)):t.papers;
+}
+const activePapers=(t=task)=>visiblePapers(t).filter(p=>!p.blank||stats(p).count||p.record.overall||p.record.items.some(x=>x.note||x.photos.length)||t.papers.length===1);
+$("showAll").onchange=()=>selectTask(task,paper);
+function machineLabel() {return task.archived?"复评分":"原分"}
+function selectTask(t,p) {
+  task=t;
+  $("fill").textContent="未填项采用"+machineLabel();
+  $("append").hidden=!!t.session||!!t.archived;
+  $("moreTrials").hidden=!batchTasks().some(item=>!item.session&&item.papers.some(modelHidden));
+  if(!p) p=t.lastPaper;
+  if(!p||!activePapers().includes(p)) p=activePapers()[0];
+  $("toPackage").hidden=!t.config||t.demo;
+  $("toPackage").title="逐卷核对答卷、目标目录和文件清单";
+  $("toPackage").querySelector("span").textContent=tasks.length>1?"批量保存":"保存";
+  batchNavigation();
+  $("home").hidden=true;
+  document.body.classList.add("in-work");
+  for(const id of ["work","taskPicker","docs","imports","exports"]) $(id).hidden=false;
+  $("taskPicker").innerHTML=tasks.map((a,i)=>`<option value="${i}">${escapeHTML((a.source?.bound?taskLabel(a):a.id)+" · "+a.title+(a.version?" · v"+a.version:""))}</option>`).join("");
+  $("taskPicker").value=String(tasks.indexOf(t));
+  $("taskPicker").title=t.title+" · "+t.id;
+  document.title=t.title+" · 人工评分";
+  if(!saveProblem) status(database?"本地自动暂存":"仅本次有效，请导出 JSON",!database);
+  autoFit=true;
+  layer=highlight=$("net").value="";
+  cache.clear();
+  fold(false);
+  tab="grade";
+  choosePaper(p);
+}
+$("taskPicker").onchange=()=>selectTask(tasks[+$("taskPicker").value]);
+function choosePaper(p) {
+  paper=task.lastPaper=p;
+  if(tab==="all") tab="grade";
+  boardMenu();
+  const meta=[p.run.model,p.run.task_version&&"v"+p.run.task_version,p.reward!==null&&"reward "+p.reward].filter(Boolean);
+  if(task.archived) meta.push("交卷 "+fmt(p.run.score)+" 分","复评 v"+task.scorer);
+  $("identity").innerHTML=`<h2 class="clip">${escapeHTML(p.name)}</h2><small class="clip">${escapeHTML(meta.join(" · ") || (p.blank?"待追加答卷":p.boards.length+" 份板图"))}</small>`;
+  $("origin").textContent=task.demo?"示例数据 · 仅供试评":[task.start.length+" 块初始板",task.gold.length+" 块参考板"].join(" · ");
+  if(task.source?.bound) $("origin").textContent=task.title+(task.empty?.length?" · "+task.empty.join("、")+" 空交":"");
+  paintSheet();
+  updateTotals();
+  $("papers").querySelector(".active")?.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function updateTotals() {
+  updateTaskProgress();
+  const papers=activePapers();
+  let done=0;
+  $("papers").innerHTML=papers.map((p,i)=>{
+    const s=stats(p);
+    if(s.complete) done++;
+    const state=s.complete?"done":s.count?"part":"";
+    const manual=s.invalid?"分数越界":s.complete?"人工 "+fmt(s.total):s.count?s.count+" / "+rules(p).length+" 项":"待评";
+    return `<button class="paper ${p===paper?"active":""}" data-paper="${i}" title="${escapeHTML(p.name)}">
+      <div class="row"><i class="dot ${state}"></i><b class="clip grow">${escapeHTML(p.name)}</b></div>
+      <div class="row"><span class="grow">${machineLabel()} ${fmt(p.original)}</span><span class="${s.complete?"accent":""}">${manual}</span></div></button>`;
+  }).join("");
+  $("papers").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>choosePaper(papers[i]));
+  $("done").textContent=done+" / "+papers.length+" 已评";
+  $("progress").style.width=100*done/papers.length+"%";
+  const s=stats(paper);
+  $("totals").innerHTML=`<span><small>${machineLabel()}</small><b>${fmt(paper.original)}</b></span>
+    <span><small>${s.complete?"人工分":"已评小计"}</small><b class="${s.invalid?"warn":"accent"}">${s.invalid?"越界":fmt(s.total??(s.count?s.partial:null))}</b><small> / ${fmt(s.max)}</small></span>`;
+  $("fill").disabled=!rules(paper).some((r,i)=>canAdopt(r) && !paper.record.items[i].value);
+  if($("count")) $("count").textContent=s.count+" / "+rules(paper).length+" 项";
+  if($("sum")) $("sum").textContent="分项合计 "+fmt(s.partial)+" / "+fmt(s.max)+(s.complete?" · 最终分 "+fmt(s.total):" · "+(s.invalid?"请修正越界分数":"尚未评完"));
+}
+const canAdopt=r=>Number.isFinite(r.original)&&r.original>=0&&r.original<=r.limit;
+function storeChange(){save();updateTotals()}
+$("fill").onclick=()=>{
+  const prev=$("scroll").scrollTop;
+  rules(paper).forEach((r,i)=>{
+    const item=paper.record.items[i];
+    if(canAdopt(r) && item.value==="") item.value=String(r.original);
+  });
+  paintSheet();storeChange();
+  $("scroll").scrollTop=prev;
+};
+function paintSheet() {
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
+  $("scroll").scrollTop=0;
+  $("rubric").hidden=tab!=="grade"||!!task.session||!!task.archived;
+  if(tab==="all") return summaryTable();
+  if(tab==="measure") return evidence();
+  const rows=rules(paper),s=stats(paper);
+  const warnings=[];
+  if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
+    " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
+  if(paper.blank) warnings.push("题包中未发现正式答卷。可先对照初始板与参考板，点「追加答卷」导入实卷。");
+  else if(!paper.boards.length) warnings.push("本卷未附 PCB。看板显示可用的对照材料。");
+  if(paper.boards.length>1) warnings.push("本卷有多块板，请在看板菜单中选择查看对象。");
+  if(paper.mismatch) warnings.push("试次、PCB 或评分文件摘要不匹配，请核对版本后再导出。");
+  if(paper.fromPackage) warnings.push("已读取包内标注 · "+paper.fromPackage);
+  if(paper.post&&!paper.boards.length) warnings.push("可追加原卷或单块 PCB，系统将按板文件 SHA-256 匹配。");
+  if(paper.run.task_version && task.version && String(paper.run.task_version)!==task.version) warnings.push("本卷作答版本为 "+paper.run.task_version+"，当前题目版本为 "+task.version+"。");
+  if(!paper.record.custom && Math.abs(paper.max-s.max)>.001) warnings.push("分项满分合计与原卷满分不同，请核对分项或设置最终分。");
+  if(paper.original!==null && rows.every(canAdopt) && Math.abs(sum(rows.map(r=>r.original))-paper.original)>.011) warnings.push("原卷总分与逐项相加结果不同，请核对封顶规则。可在卷末指定最终分。");
+  const block=warnings.length?'<div class="notice">'+warnings.map(escapeHTML).join("<br>")+'</div>':"";
+  $("sheet").innerHTML=block+rows.map((r,i)=>{
+    const item=paper.record.items[i];
+    return `<article class="item">
+      <div class="top">
+        <div>
+          <h3>${escapeHTML(r.title)}</h3>
+          ${r.raw?.evidence?.blocked_by?"<p class='warn'>机评跳过本项，前置项 "+escapeHTML(r.raw.evidence.blocked_by)+" 未满分。"+escapeHTML(r.raw.evidence.reason||"")+"</p>":""}
+          ${r.rule && r.rule!==r.title?"<p>"+escapeHTML(r.rule)+"</p>":""}
+          ${r.raw||r.method?'<details><summary>给分明细与测量依据</summary><div class="detail"></div></details>':""}
+        </div>
+        <div class="row">
+          <button class="adopt link" ${canAdopt(r)?"":"disabled"} title="采用该项${machineLabel()}">${machineLabel()} ${fmt(r.original)}</button>
+          <input type="number" step="any" min="0" max="${r.limit}" class="score" value="${escapeHTML(item.value)}" placeholder="打分" aria-label="${escapeHTML(r.title)} 人工分">
+          <span class="muted" title="满分 ${r.limit}">/ ${fmt(r.limit)}</span>
+        </div>
+      </div>
+      <div class="edit">
+        <textarea rows="1" aria-label="分项评语" placeholder="填写评分意见或扣分原因">${escapeHTML(item.note)}</textarea>
+        <button class="capture" ${boards.length?"":"disabled"}>${icon("camera")}截取板图</button>
+        <button class="attach">${icon("image")}附图</button>
+      </div>
+      <div class="thumbs"></div>
+      <details class="subjective" ${item.vlm?"open":""}><summary>主观项评述</summary>
+        <div class="row wrap"><label>视觉模型分 <input class="vlm" type="number" min="0" max="${r.limit}" step="any" value="${escapeHTML(item.vlm||"")}" placeholder="可选"></label>
+        <small>填写后请附图并写分项评语，导出时自动计算专家分减视觉模型分。</small></div></details>
+    </article>`;
+  }).join("")+`<section class="box stack"><div class="row wrap"><h3 class="grow">整卷评语</h3><small id="count"></small><strong id="sum"></strong></div>
+    <textarea id="overall" rows="3" placeholder="填写人机分差说明、复核意见或封顶依据">${escapeHTML(paper.record.overall)}</textarea>
+    <div class="row wrap"><label for="expertPass">专家工程验收</label>
+      <select id="expertPass"><option value="">未判定</option><option value="yes">通过</option><option value="no">未通过</option></select></div>
+    <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
+      <small class="grow">留空按分项合计，全部填完后生效</small><button id="next" class="primary">下一卷 ${icon("arrow")}</button></div></section>`;
+  $("expertPass").value=paper.record.passed===true?"yes":paper.record.passed===false?"no":"";
+  $("expertPass").onchange=e=>{
+    paper.record.passed=e.target.value?e.target.value==="yes":null;
+    save();
+  };
+  $("sheet").querySelectorAll("article").forEach((el,i)=>{
+    const r=rows[i],item=paper.record.items[i];
+    const input=el.querySelector(".score"),note=el.querySelector("textarea");
+    input.oninput=()=>{item.value=input.value;delete paper.record.history;storeChange()};
+    input.onkeydown=e=>{
+      if(e.key==="Enter") {
+        const next=$("sheet").querySelectorAll(".score")[i+1]||$("overall");
+        next.focus();next.select();
+      }
+    };
+    el.querySelector(".adopt").onclick=()=>{input.value=String(r.original);input.oninput()};
+    note.oninput=()=>{item.note=note.value;save()};
+    const details=el.querySelector("details:not(.subjective)");
+    if(details) details.ontoggle=()=>{
+      if(!el.isConnected||!details.open||el.querySelector(".detail").childElementCount) return;
+      el.querySelector(".detail").innerHTML=paper.breakdown?costTable(paper,r,false):explainRow(r);
+    };
+    const vlm=el.querySelector(".vlm");
+    vlm.oninput=()=>{item.vlm=vlm.value;save()};
+    const area=el.querySelector(".thumbs");
+    drawPhotos(area,item);
+    el.querySelector(".capture").onclick=()=>{
+      if(!geometry || $("board").classList.contains("fold")) {fold(false);tell("请在看板显示后截取当前视图");return}
+      renderBoard();
+      const image=document.createElement("canvas");
+      const ratio=canvas.width/canvas.clientWidth;
+      image.width=canvas.width;image.height=canvas.height+Math.ceil(51*ratio);
+      const ctx=image.getContext("2d");
+      ctx.fillStyle="#122537";ctx.fillRect(0,0,image.width,image.height);
+      ctx.drawImage(canvas,0,image.height-canvas.height);
+      ctx.scale(ratio,ratio);
+      ctx.fillStyle="white";ctx.font='bold 14px "Microsoft YaHei UI",sans-serif';
+      const label=taskLabel(task)+" · 评分 "+paper.name+"   |   看板 "+visibleBoard.label;
+      const info=(layer||"全部铜层")+"   ·   "+(highlight?"高亮 "+highlight+"   ·   ":"")+last(visibleBoard.file.path);
+      ctx.fillText(label,14,20,canvas.clientWidth-28);
+      ctx.font='12px "Microsoft YaHei UI",sans-serif';ctx.fillStyle="#b9cfdf";ctx.fillText(info,14,39,canvas.clientWidth-28);
+      item.photos.push({src:image.toDataURL("image/png"),caption:"",source:label+" · "+info});
+      drawPhotos(area,item);save();tell("当前视图已附到「"+r.title+"」");
+    };
+    el.querySelector(".attach").onclick=()=>{
+      $("photos").value="";
+      const owner=paper;
+      $("photos").onchange=async e=>{
+        try {
+          for(const f of e.target.files) {
+            const pic=await createImageBitmap(f);
+            const ratio=Math.min(1,3000/Math.max(pic.width,pic.height));
+            const c=document.createElement("canvas");
+            c.width=pic.width*ratio;c.height=pic.height*ratio;
+            c.getContext("2d").drawImage(pic,0,0,c.width,c.height);
+            pic.close();
+            if(owner!==paper) return;
+            item.photos.push({src:c.toDataURL("image/png"),source:f.name,caption:""});
+            drawPhotos(area,item);save();
+          }
+        } catch{problem(Error("图片无法读取，请使用 PNG 或 JPEG。"))}
+      };
+      $("photos").click();
+    };
+  });
+  $("overall").oninput=e=>{paper.record.overall=e.target.value;save()};
+  $("adjusted").oninput=e=>{paper.record.adjusted=e.target.value;delete paper.record.history;storeChange()};
+  $("next").onclick=()=>{
+    const papers=activePapers(),i=papers.indexOf(paper);
+    if(i===papers.length-1){tab="all";paintSheet()}
+    else choosePaper(papers[i+1]);
+  };
+  updateTotals();
+}
+function drawPhotos(area,item) {
+  area.replaceChildren();
+  item.photos.forEach((photo,i)=>{
+    const fig=document.createElement("figure");
+    fig.innerHTML=`<img alt="评分证据"><figcaption>${escapeHTML(photo.source)}</figcaption><div class="row"><input class="grow" placeholder="添加图注" value="${escapeHTML(photo.caption)}"><button class="flat" title="移除附图">${icon("x")}</button></div>`;
+    const img=fig.querySelector("img");
+    img.src=photo.src;
+    img.onclick=()=>{dialog(photo.caption||photo.source,'<img alt="证据原图">',"image");$("content").querySelector("img").src=photo.src};
+    fig.querySelector("input").oninput=e=>{photo.caption=e.target.value;save()};
+    fig.querySelector("button").onclick=()=>{item.photos.splice(i,1);drawPhotos(area,item);save()};
+    area.append(fig);
+  });
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;paintSheet()});
+const reportPapers=(t=task)=>activePapers(t).filter(p=>!p.omit);
+function summaryTable() {
+  const papers=activePapers();
+  $("sheet").innerHTML=`<div class="box" style="overflow:auto">
+    <div class="row wrap"><strong id="reportCount"></strong><small class="grow">勾选要保存的答卷。另存完整 JSON 可备份全部记录。</small><button id="exportNow">${icon("folder")}${$("toPackage").hidden?"导出所选":"保存所选"}</button></div>
+    <table><thead><tr><th><input type="checkbox" id="selectAll" aria-label="全选答卷"></th><th>答卷</th><th>${machineLabel()}</th><th>人工分</th><th>分差</th><th>进度</th><th>整卷评语</th></tr></thead><tbody>${papers.map((p,i)=>{
+    const s=stats(p);
+    return `<tr><td><input type="checkbox" aria-label="导出 ${escapeHTML(p.name)}" ${p.omit?"":"checked"}></td><td><button class="link" data-id="${i}">${escapeHTML(p.name)}</button></td><td>${fmt(p.original)}</td><td>${fmt(s.total)}</td><td>${s.complete&&p.original!==null?fmt(s.total-p.original):"—"}</td><td>${s.invalid?"越界":s.count+" / "+rules(p).length}</td><td>${escapeHTML(p.record.overall)}</td></tr>`;
+  }).join("")}</tbody></table></div>`;
+  $("sheet").querySelectorAll("tbody button").forEach((b,i)=>b.onclick=()=>choosePaper(papers[i]));
+  const checks=$("sheet").querySelectorAll("tbody input");
+  function update() {
+    const count=reportPapers().length;
+    $("selectAll").checked=count===papers.length;
+    $("selectAll").indeterminate=count>0&&count<papers.length;
+    $("reportCount").textContent=`已选 ${count} / ${papers.length} 份`;
+    $("exportNow").disabled=!count;
+  }
+  checks.forEach((box,i)=>box.onchange=()=>{papers[i].omit=!box.checked;update()});
+  $("selectAll").onchange=e=>{
+    checks.forEach((box,i)=>{box.checked=e.target.checked;papers[i].omit=!box.checked});
+    update();
+  };
+  $("exportNow").onclick=()=>($("toPackage").hidden?$("exports"):$("toPackage")).click();
+  update();
+}
+function applyDefinitions(p,defs,preserveItems) {
+  const prior=rules(p);
+  const items=defs.map(r=>preserveItems && r.index!==undefined ? p.record.items[r.index]:{value:"",note:"",photos:[]});
+  p.record.custom=defs.map(({index,...rule})=>{
+    const old=prior.find(o=>o.id===rule.id && o.limit===rule.limit);
+    return {...rule,original:old?.original??null};
+  });
+  p.record.items=items;
+}
+$("rubric").onclick=()=>{
+  let defs=rules(paper).map((r,i)=>({id:r.id,title:r.title,limit:r.limit,rule:r.rule||"",original:r.original,index:i}));
+  dialog("编辑评分分项",`<div class="stack"><p class="muted">按题面填写分项。删除已有评分的项目会一并移除其评语和附图。</p>
+    <div id="definitions" class="stack"></div><div class="row wrap"><button id="newRule">${icon("plus")}新增分项</button><label class="grow"><input type="checkbox" id="applyAll" ${paper.blank||paper.record.shareRules?"checked":""}> 同步到本题待评及后续追加的答卷</label><button id="setRules" class="primary">应用分项</button></div><p id="ruleError" class="warn"></p></div>`,"wide");
+  function draw() {
+    $("definitions").innerHTML=defs.map(r=>`<div class="box stack"><div class="row">
+        <input class="grow" aria-label="分项名称" placeholder="分项名称" value="${escapeHTML(r.title)}">
+        满分 <input aria-label="分项满分" type="number" style="width:85px" value="${escapeHTML(r.limit)}" min="0" step="any">
+        <button title="删除分项">${icon("x")}</button></div><textarea rows="2" placeholder="通过条件与评分依据">${escapeHTML(r.rule)}</textarea></div>`).join("");
+    [...$("definitions").children].forEach((el,i)=>{
+      const [title,limit]=el.querySelectorAll("input");
+      title.oninput=()=>defs[i].title=title.value;
+      limit.oninput=()=>defs[i].limit=num(limit.value);
+      el.querySelector("textarea").oninput=e=>defs[i].rule=e.target.value;
+      el.querySelector("button").onclick=()=>{defs.splice(i,1);draw()};
+    });
+  }
+  draw();
+  $("newRule").onclick=()=>{
+    defs.push({id:crypto.randomUUID(),title:"",rule:"",limit:10,original:null});
+    draw();$("definitions").lastElementChild.querySelector("input").focus();
+  };
+  $("setRules").onclick=()=>{
+    if(!defs.length||defs.some(r=>!r.title.trim()||!(r.limit>0))) { $("ruleError").textContent="每项都需要名称和正数满分。";return }
+    const targets=task.papers.filter(p=>p===paper || $("applyAll").checked && !p.record.custom && !p.record.overall && p.record.adjusted==="" && p.record.items.every(i=>!i.value&&!i.note&&!i.photos.length));
+    if($("applyAll").checked) task.override=defs;
+    else if(paper.record.shareRules) task.override=null;
+    for(const p of targets) {
+      applyDefinitions(p,defs,p===paper);
+      p.record.shareRules=$("applyAll").checked;
+      save(p);
+    }
+    closeDialog();paintSheet();tell("已更新 "+targets.length+" 份评分表");
+  };
+};
+
+
+function evidence() {
+  const e=paper.data.evidence||{};
+  let html=`<section class="box stack"><div class="row wrap"><h3 class="grow">${escapeHTML(paper.name)} · 原始记录</h3><button id="evidenceFiles">${icon("folder")}查看文件</button></div>
+    <p class="muted">${machineLabel()} ${fmt(paper.original)} / ${fmt(paper.max)}${paper.reward!==null?"　Harbor reward "+paper.reward:""}${paper.data.run_status?"　"+escapeHTML(paper.data.run_status):""}</p>
+    ${paper.boards.map((b,i)=>`<div style="overflow-wrap:anywhere">${escapeHTML(b.path)}<br><small>SHA-256　${paper.hashes[i]}</small></div>`).join("")}
+    </section>`;
+  const lines=Object.entries(e.lines||{});
+  const pairs=Object.entries(e.pairs||{});
+  const comparisons=Array.isArray(e.comparisons)?e.comparisons:[];
+  const verdict=v=>v===true?"通过":v===false?"未通过":"—";
+  const mm=v=>Number.isFinite(v)?String(+v.toFixed(4)):"—";
+  const locate=n=>`<button class="link" data-focus="${escapeHTML(n)}">${escapeHTML(n)}</button>`;
+  function table(title,headers,rows) {
+    return `<details open class="box" style="overflow:auto"><summary>${title} · ${rows.length}</summary><table><tr>${headers.map(h=>"<th>"+h+"</th>").join("")}</tr>${rows.map(row=>"<tr>"+row.map(c=>"<td>"+c+"</td>").join("")+"</tr>").join("")}</table></details>`;
+  }
+  if(pairs.length) html+=table("差分线对",["线对","P / mm","N / mm","差值 / mm","均长 / mm","结果"],pairs.map(([key,p])=>{
+    const match=lines.find(([k])=>k.toUpperCase().endsWith("_"+key.toUpperCase()+"_P"));
+    return [locate(match?match[0].slice(0,-1):key),mm(p?.p_mm),mm(p?.n_mm),mm(p?.skew_mm),mm(p?.mean_mm),verdict(p?.qualifies)];
+  }));
+  if(lines.length) html+=table("主线与端点",["网络","起点","终点","长度 / mm","未耦合 / mm","端点"],lines.map(([k,v])=>[
+    locate(v?.net||k),escapeHTML(v?.source),escapeHTML(v?.sink),mm(v?.length_mm),mm(v?.routing?.uncoupled_mm),verdict(v?.endpoint_ok)
+  ]));
+  if(comparisons.length) html+=table("长度组合",["线对 A","线对 B","长度差 / mm","结果"],comparisons.map(v=>[escapeHTML(v?.pair_a),escapeHTML(v?.pair_b),mm(v?.delta_mm),verdict(v?.passed)]));
+  if(paper.breakdown) html+=paper.rows.map(r=>'<section class="box"><h3>'+escapeHTML(r.title)+'</h3>'+costTable(paper,r,true)+'</section>').join("");
+  const sources=[["本卷评分",paper.data],["交卷记录",paper.receipt||{}],["作答记录",paper.run],["参考板评分",task.reference]].filter(([,d])=>Object.keys(d).length);
+  for(const [label] of sources) html+=`<details class="box raw"><summary>${label} · JSON</summary><pre></pre></details>`;
+  $("sheet").innerHTML=html;
+  $("evidenceFiles").onclick=()=>openFiles(true);
+  $("sheet").querySelectorAll("[data-focus]").forEach(b=>b.onclick=()=>{fold(false);focusNet(b.dataset.focus)});
+  $("sheet").querySelectorAll(".raw").forEach((el,i)=>el.ontoggle=()=>{
+    if(el.open) el.querySelector("pre").textContent=JSON.stringify(sources[i][1],null,2);
+  });
+}
+function markdown(text) {
+  const inline=x=>escapeHTML(x).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`([^`]+)`/g,"<code>$1</code>");
+  const lines=text.split("\n");
+  let out="",code=false;
+  for(let i=0;i<lines.length;i++) {
+    const line=lines[i];
+    if(/^```/.test(line)) {out+=code?"</pre>":"<pre>";code=!code;continue}
+    if(code) {out+=escapeHTML(line)+"\n";continue}
+    if(!line.trim()) continue;
+    if(line.includes("|") && isSeparator(lines[i+1])) {
+      out+="<div style='overflow:auto'><table><tr>"+cells(line).map(x=>"<th>"+inline(x)+"</th>").join("")+"</tr>";
+      i++;
+      while(lines[i+1]?.includes("|")) out+="<tr>"+cells(lines[++i]).map(x=>"<td>"+inline(x)+"</td>").join("")+"</tr>";
+      out+="</table></div>";
+    } else {
+      const tag=/^# /.test(line)?"h2":/^#{2,6} /.test(line)?"h3":"p";
+      out+="<"+tag+">"+inline(line.replace(/^#{1,6} /,""))+"</"+tag+">";
+    }
+  }
+  return out+(code?"</pre>":"");
+}
+function openFiles(current=false) {
+  const distinct=new Map();
+  for(const f of [...task.files,...paper.files,task.refScore].filter(Boolean)) distinct.set(f.read,f);
+  const material=current?paper.files:[...distinct.values()];
+  const files=[...material].sort((a,b)=>collate.compare(a.path,b.path));
+  dialog(current?paper.name+" · 答卷材料":"题面与文件",`<div class="stack">
+    <div class="row wrap"><select id="docSelect" class="grow" aria-label="查看题面或证据">
+    <option value="-1">题面 · instruction.md</option><option value="-2">文件列表（${files.length}）</option>
+    ${files.map((f,i)=>`<option value="${i}">${escapeHTML(f.path)}</option>`).join("")}</select>
+    <button id="saveFile" data-icon="download">${icon("download")}另存文件</button></div>
+    <div id="docBody" class="doc"></div></div>`,"wide");
+  let revision=0;
+  async function show(index) {
+    const token=++revision;
+    $("docSelect").value=String(index);
+    const file=files[index];
+    $("saveFile").disabled=!file;
+    const area=$("docBody");
+    if(index===-1) {
+      area.innerHTML=markdown(task.instruction||"未附题面，可从文件列表选择随卷材料。");return;
+    }
+    if(index===-2) {
+      area.innerHTML='<input type="search" id="fileSearch" placeholder="搜索文件名或目录" style="width:100%"><div id="matches"></div>';
+      const update=()=>{
+        const q=$("fileSearch").value.toLowerCase();
+        $("matches").innerHTML=files.map((f,i)=>f.path.toLowerCase().includes(q)?`<div class="row"><button class="link grow" style="white-space:normal;text-align:left;justify-content:start;overflow-wrap:anywhere" data-n="${i}">${escapeHTML(f.path)}</button><small>${fmt(f.size/1024)} KB</small></div>`:"").join("");
+        $("matches").querySelectorAll("button").forEach(b=>b.onclick=()=>show(+b.dataset.n));
+      };
+      $("fileSearch").oninput=update;update();return;
+    }
+    area.textContent="正在读取…";
+    try {
+      if(/\.(png|jpeg|jpg|webp|gif)$/i.test(file.path)) {
+        const bytes=await file.read();
+        if(token!==revision) return;
+        const img=new Image(),url=URL.createObjectURL(new Blob([bytes]));
+        img.onload=img.onerror=()=>URL.revokeObjectURL(url);img.src=url;area.replaceChildren(img);
+      } else if(/\.(md|jsonl?|txt|toml|csv|py|sh|log|tsv|yaml|yml|rpt|drc|kicad_pro)$/i.test(file.path)&&file.size<16*1024*1024) {
+        const text=await file.text();
+        if(token!==revision) return;
+        if(/\.md$/i.test(file.path)) area.innerHTML=markdown(text);
+        else {const el=document.createElement("pre");el.textContent=text;area.replaceChildren(el)}
+      } else area.textContent="可另存此文件后使用本地软件打开。";
+    } catch(e){area.textContent=e.message}
+  }
+  $("docSelect").onchange=e=>show(+e.target.value);
+  $("saveFile").onclick=async()=>{
+    const f=files[+$("docSelect").value];
+    try {download(last(f.path),new Blob([await f.read()]))}catch(e){problem(e)}
+  };
+  show(current?-2:-1);
+}
+$("docs").onclick=()=>openFiles();
+const mdText=x=>String(x??"").replace(/\\/g,"\\\\").replace(/[<>\[\]*`|_#]/g,c=>"\\"+c).replace(/\r?\n/g,"<br>");
+function report(task,external,papers=reportPapers(task)) {
+  const images=[];
+  const out=["# "+mdText(task.title)+" · 人工评分报告","",mdText([task.id,task.version&&"v"+task.version,new Date().toLocaleString("zh-CN")].filter(Boolean).join(" · ")),"",
+    "| 答卷 | 原分 | 人工分 | 满分 | 分差 | 已评 |","|---|---:|---:|---:|---:|---:|"];
+  for(const p of papers) {
+    const s=stats(p);
+    out.push(`| ${mdText(p.name)} | ${fmt(p.original)} | ${s.complete?fmt(s.total):"待评"} | ${fmt(s.max)} | ${s.complete&&p.original!==null?fmt(s.total-p.original):"—"} | ${s.count}/${rules(p).length} |`);
+  }
+  for(const p of papers) {
+    const s=stats(p);
+    out.push("","## "+mdText(p.name),"");
+    if(p.run.model) out.push("模型　"+mdText(p.run.model),"");
+    if(p.reward!==null) out.push("Harbor reward　"+p.reward,"");
+    if(p.mismatch) out.push("PCB 指纹与评分记录不同，需复核。","");
+    for(const [i,b] of p.boards.entries()) out.push(mdText(b.path)+"　SHA-256　"+p.hashes[i],"");
+    out.push("| 评分项 | 满分 | 原分 | 人工分 | 评语 |","|---|---:|---:|---:|---|");
+    rules(p).forEach((r,i)=>{
+      const item=p.record.items[i];
+      out.push(`| ${mdText(r.title)} | ${fmt(r.limit)} | ${fmt(r.original)} | ${item.value?fmt(num(item.value)):"待评"} | ${mdText(item.note)} |`);
+    });
+    out.push("","已评小计 "+fmt(s.partial)+" / "+fmt(s.max)+"　最终分 "+(s.complete?fmt(s.total):"待评")+(s.adjusted===null?"":"（指定最终分 "+s.adjusted+"）"),"");
+    if(typeof p.record.passed==="boolean") out.push("专家工程验收　"+(p.record.passed?"通过":"未通过"),"");
+    if(p.record.overall) out.push("整卷评语　"+mdText(p.record.overall),"");
+    rules(p).forEach((r,i)=>{
+      const item=p.record.items[i];
+      if(!item.photos.length) return;
+      out.push("### "+mdText(r.title),"");
+      for(const pic of item.photos) {
+        const path="images/board-"+String(images.length+1).padStart(3,"0")+".png";
+        images.push([path,pic.src]);
+        out.push("!["+mdText(pic.caption||r.title)+"]("+(external?path:pic.src)+")","",mdText(pic.source),"");
+        if(pic.caption) out.push(mdText(pic.caption),"");
+      }
+    });
+  }
+  return {text:out.join("\n"),images};
+}
+function csv() {
+  const data=[["题目","版本","答卷","模型","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语"]];
+  for(const p of reportPapers()) {
+    const s=stats(p);
+    data.push([task.title,task.version,p.name,p.run.model,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall]);
+  }
+  function cell(v) {
+    let s=String(v??"");
+    if(typeof v==="string" && /^\s*[=+\-@]/.test(s)) s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  }
+  return "\ufeff"+data.map(row=>row.map(cell).join(",")).join("\r\n");
+}
+function snapshot(task,papers=activePapers(task)) {
+  return {format:"pcb-review/1",task:{key:task.key,id:task.id,title:task.title,version:task.version,root:task.root,scoring:task.scorer},savedAt:new Date().toISOString(),
+    candidate:task.session?.candidate,expected:task.session?.expected,
+    papers:papers.map(p=>({
+      name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
+      board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),boards:p.boards.map((b,i)=>({path:b.path,sha256:p.hashes[i]})),
+      original:p.original,reward:p.reward,summary:stats(p),criteria:rules(p).map(({id,title,rule,limit,original})=>({id,title,rule,limit,original})),record:p.record
+    }))};
+}
+function validateRecord(p,record) {
+  const check=(v,limit)=>typeof v==="string" && (v==="" || (num(v)!==null&&+v>=0&&+v<=limit));
+  const rows=record.custom||p.rows;
+  if(!Array.isArray(rows)||!rows.length||!Array.isArray(record.items)||record.items.length!==rows.length) return false;
+  if(record.custom && !rows.every(r=>typeof r.title==="string" && Number.isFinite(r.limit)&&r.limit>0 && (r.original===null||Number.isFinite(r.original)))) return false;
+  if(typeof record.overall!=="string"||!check(record.adjusted,sum(rows.map(r=>r.limit)))) return false;
+  return record.items.every((a,i)=>check(a.value,rows[i].limit)&&typeof a.note==="string"&&Array.isArray(a.photos)&&a.photos.every(pic=>
+    typeof pic.caption==="string"&&typeof pic.source==="string"&&typeof pic.src==="string"&&/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(pic.src)));
+}
+async function restore(file) {
+  const data=JSON.parse(await file.text());
+  if(data.format!=="pcb-review/1"||data.task?.key!==task.key || !Array.isArray(data.papers)) throw Error("记录与当前题目或版本不符，请先打开导出时的题包。");
+  const pairs=[];
+  for(const obj of data.papers) {
+    const p=task.papers.find(candidate=>candidate.fingerprint===obj.fingerprint);
+    if(!p) continue;
+    if(!validateRecord(p,obj.record)) throw Error("评分记录存在越界分数或无效字段。");
+    pairs.push([p,obj.record]);
+  }
+  if(!pairs.length) throw Error("没有找到相同的答卷，请先导入对应版本的答卷材料。");
+  dialog("恢复评分记录",`<div class="stack"><p>匹配 ${pairs.length} / ${data.papers.length} 份答卷。恢复将替换这些答卷的当前分数、评语和附图。</p><p class="muted">${pairs.map(([p])=>escapeHTML(p.name)).join("、")}</p><button class="primary" id="confirmRestore">恢复匹配的答卷</button></div>`);
+  $("confirmRestore").onclick=()=>{
+    for(const [p,r] of pairs) {p.record=r;save(p)}
+    closeDialog();choosePaper(pairs[0][0]);tell("已恢复 "+pairs.length+" 份评分记录");
+  };
+}
+$("backup").onchange=e=>{if(e.target.files[0]) restore(e.target.files[0]).catch(problem)};
+$("exports").onclick=()=>{
+  const papers=reportPapers();
+  if(!papers.length) {tab="all";paintSheet();tell("请先勾选要导出的答卷");return}
+  const invalid=activePapers().find(p=>stats(p).invalid);
+  if(invalid) {choosePaper(invalid);tell("请先修正越界分数");return}
+  const name=task.title.slice(0,65)+(task.version?"_v"+task.version:"")+"_人工评分";
+  const complete=papers.filter(p=>stats(p).complete).length;
+  choices("保存与导出",[
+    ["file","导出 Markdown","一份 .md 文件，内嵌各卷分项、评语和截图",()=>download(name+".md",new Blob([report(task,false).text],{type:"text/markdown;charset=utf-8"}))],
+    ["zip","Markdown 与图片 ZIP","包含报告和独立 PNG，解压后可用相对路径查看",()=>{
+      const {text,images}=report(task,true);
+      const files=[["report.md",encoder.encode(text)]];
+      for(const [path,src] of images) files.push([path,Uint8Array.from(atob(src.split(",")[1]),c=>c.charCodeAt(0))]);
+      download(name+".zip",makeZip(files));
+    }],
+    ["table","成绩汇总 CSV","每卷一行，含原分、人工分、分差与整卷评语",()=>download(name+".csv",new Blob([csv()],{type:"text/csv;charset=utf-8"}))],
+    ["download","完整评分 JSON","备份本题所有答卷的分项、意见和附图，供续评使用",()=>download(name+".json",new Blob([JSON.stringify(snapshot(task),null,2)],{type:"application/json"}))],
+    ["upload","恢复评分 JSON","先打开同一题包和答卷，再恢复评分记录",()=>{$("backup").value="";$("backup").click()}]
+  ],`<small>当前题目 · ${escapeHTML(task.title)}<br>报告和 CSV 已选 ${papers.length} / ${activePapers().length} 份，可在「成绩汇总」调整。已评完 ${complete} 份，其余标为待评。</small>`);
+};
+
+
+// A small self-contained training board also supplies the interactive cover preview.
+function sampleBoard(variant) {
+  const b={layers:["F.Cu","B.Cu"],pads:[],tracks:[],refs:[],edges:[],zones:[],contours:[]};
+  const front="F.Cu",back="B.Cu";
+  b.edges.push({type:"poly",pts:[[2,0],[59,0],[61,2],[61,38],[59,40],[2,40],[0,38],[0,2],[2,0]]});
+  function pad(x,y,w,h,net,ref,layer=front,hole=0,shape="roundrect") {
+    b.pads.push({x,y,w,h,net,ref,layers:hole?["*.Cu"]:[layer],hole,shape,angle:0});
+  }
+  function route(pts,net,layer=front,width=.21) {
+    for(let i=1;i<pts.length;i++) b.tracks.push({a:pts[i-1],b:pts[i],net,layer,width});
+  }
+  function via(x,y,n) {pad(x,y,.69,.69,n,"",front,.33,"circle")}
+  for(const x of [3,58]) for(const y of [3,37]) pad(x,y,3.2,3.2,"GND","",front,2.2,"circle");
+  b.refs.push({ref:"U1",x:18,y:20,layer:front},{ref:"J1",x:56,y:20,layer:front});
+  for(let i=0;i<16;i++) {
+    const y=10.625+i*1.25,net="IO"+Math.floor(i/2)+(i%2?"_N":"_P");
+    for(let j=0;j<16;j++) {
+      const x=8.625+j*1.25;
+      if(j>3&&j<12&&i>3&&i<12) continue;
+      pad(x,y,.65,.65,j===15?net:"GND","U1",front,0,"circle");
+      if(i%2===0&&j%2===0&&j!==14) via(x+.625,y+.625,"GND");
+    }
+    const jY=5+i*2;
+    pad(56,jY,3.2,.96,net,"J1");
+    if(variant!=="start") {
+      const shift=(7.5-i)*.75;
+      const bend=36+Math.abs(shift)*.3;
+      if(variant==="gap"&&i===7) route([[27.375,y],[32,y]],net);
+      else route([[27.375,y],[bend,y],[bend+Math.abs(shift),jY],[56,jY]],net);
+    }
+    const mirror=i<8?1:-1;
+    const bx=9+i*1.19;
+    route([[bx,mirror===1?9:31],[bx-4,mirror===1?5:35],[5,mirror===1?5:35]],"GND",back,.28);
+    if(i%2===0) {
+      const cx=30+i*1.45;
+      for(const cy of [4,36]) {
+        pad(cx,cy,1,1.5,"GND","C"+i);
+        pad(cx+1.4,cy,1,1.5,"VCC","C"+i);
+        via(cx+1.4,cy+(cy===4?1.7:-1.7),"VCC");
+      }
+    }
+  }
+  for(let i=0;i<8;i++) {
+    const x=31+i*1.4,y=7+i*.9;
+    const n="CLK"+i;
+    via(x,y,n);via(x-2,33-i*.9,n);
+    route([[x,y],[x,18-i*.32],[x-2,20-i*.32],[x-2,33-i*.9]],n,back,.25);
+  }
+  for(let i=0;i<12;i++) {
+    const x=6.5+i*1.8;
+    pad(x,3,1.23,1.23,"GND","J2",front,.62,"circle");
+    pad(x,37,1.23,1.23,"GND","J3",front,.62,"circle");
+    route([[x,3],[x,5],[x+3,8],[x+3,10]],"GND",front);
+    route([[x,37],[x,35],[x+3,32],[x+3,30]],"GND",front);
+  }
+  return b;
+}
+const preview=sampleBoard("full");
+new ResizeObserver(()=>{
+  const c=$("cover"),w=c.clientWidth,h=c.clientHeight;
+  if(!w||!h) return;
+  const ctx=contextFor(c,w,h);
+  ctx.translate(w/2,h/2);ctx.rotate(-.29);ctx.translate(-w,-h);
+  renderGeometry(ctx,preview,w*2,h*2,32,20,Math.max(w/54,h/47),"",null,false,false);
+}).observe($("cover"));
+$("demo").onclick=async()=>{
+  const text="# 双层接口板 · 试评示例\n\n将 U1 右侧的 8 对信号连接到 J1。对照初始板和参考板，检查每根走线能否到达接插件，核对成对走线的间距和转角。\n\n| 分项 | 满分 | 条件 |\n|---|---:|---|\n| 端点连接 | 80 | 每根线从 U1 接至 J1 得 5 分。 |\n| 成对布线 | 20 | 各对线同层并行，转角规整，每对 2.5 分。 |";
+  const board=(dir,v)=>({...entry(dir+"/sample.kicad_pcb",0,async()=>encoder.encode(v)),geometry:sampleBoard(v)});
+  const t=await identifyTask([entry("instruction.md",text.length,async()=>encoder.encode(text))],"试评示例",[],[]);
+  t.demo=true;t.start=[board("input","start")];t.gold=[board("gold","full")];
+  for(const [name,v,scores] of [["示例卷 A","gap",[75,17.5]],["示例卷 B","full",[80,20]]]) {
+    const score=JSON.stringify({score:sum(scores),items:scores.map((n,i)=>({name:t.publicRows[i].title,max:t.publicRows[i].limit,score:n}))});
+    const f=entry(name+"/score.json",score.length,async()=>encoder.encode(score));
+    await addGroups(t,[{name,files:[f],boards:[board(name,v)]}]);
+  }
+  tasks=[t];selectTask(t);
+};
+
+async function inflateReview(encoded) {
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(encoded):Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+  const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+// Older assignments store reference boards and trial PCBs as ranges in a shared pool.
+let lastPool;
+function archivedBoard(material,board) {
+  return entry(board.path,board.size,async()=>{
+    if(lastPool?.material!==material) lastPool={material,data:inflateReview(material.pool)};
+    const pool=await lastPool.data;
+    const data=new Uint8Array(board.size);
+    let offset=0;
+    for(let i=0;i<board.parts.length;i+=2) {
+      const start=board.parts[i],length=board.parts[i+1];
+      data.set(pool.subarray(start,start+length),offset);
+      offset+=length;
+    }
+    if(offset!==board.size||await digest(data)!==board.sha) throw Error("板图校验失败 "+board.path);
+    return data;
+  });
+}
+function reviewJSON(path,record) {
+  const data=encoder.encode(JSON.stringify(record,null,2));
+  return entry(path,data.length,async()=>data);
+}
+async function bindArchive(t,material) {
+  const original=JSON.parse(utf8.decode(await inflateReview(material.catalog)));
+  if(original.root!==t.root||original.configHash!==t.configHash||original.version!==t.version||
+     original.instruction.trim()!==t.instruction.trim()) throw Error("答卷与题目版本不符 "+t.root);
+  const {id,title,key,criteria,reference,scoring,start,gold,empty}=original;
+  Object.assign(t,{id,title,key,reference,scorer:scoring,archived:true,empty});
+  t.start=[archivedBoard(material,start)];
+  t.gold=[archivedBoard(material,gold)];
+  t.files.push(...t.start,...t.gold);
+  t.refScore=reviewJSON("gold/score.json",reference);
+  const template=reference.rubric_points||reference.points;
+  t.template=criteria.map(row=>({...row,original:template[row.id]}));
+  t.groups=[];
+  for(const p of original.papers) {
+    p.hashes=p.boards.map(b=>b.sha);
+    p.boards=p.boards.map(b=>archivedBoard(material,b));
+    const base="submission/"+p.name+"/";
+    p.files=[...p.boards,reviewJSON(base+"复评记录.json",p.data),
+      reviewJSON(base+"交卷记录.json",p.receipt),reviewJSON(base+"复评来源.json",p.run)];
+    const values=p.data.rubric_points||p.data.points;
+    p.rows=criteria.map(row=>({...row,original:values[row.id],raw:p.breakdown[row.id]}));
+    p.original=p.data.score;
+    p.scoreHash=p.run.assessment_sha256;
+    p.expected=boardHash(p.run.board_sha256);
+    p.mismatch=!p.expected||p.hashes[0]!==p.expected;
+    p.reward=p.data.reward??null;
+    p.max=100;
+    p.record=freshRecord(p);
+    await restoreDraft(t,p);
+    t.papers.push(p);
+  }
+}
+async function openPreloaded() {
+  const data=$("reviewData");
+  if(!data.textContent) return;
+  $("veil").hidden=false;
+  $("veil").textContent="正在打开本批题目…";
+  try {
+    const bound=JSON.parse(data.textContent);
+    data.textContent="";
+    const list=bound.files.map(([name,size,value])=>entry(name,size,()=>inflateReview(value)));
+    delete bound.files;
+    await importEntries([],false,[{name:bound.folder,list,bound}]);
+  } finally {
+    $("veil").hidden=true;
+  }
+}
+function batchTasks() {
+  return task?.source?.bound ? tasks.filter(t=>t.source===task.source) : [];
+}
+function taskLabel(t) {
+  const id=t.root?.match(/(?:^|\/)tasks\/(\d+)\/$/)?.[1]||t.id;
+  return /^\d+$/.test(id)?"第 "+Number(id)+" 题":id;
+}
+function updateTaskProgress() {
+  for(const [i,button] of Array.from($("taskNav").children).entries()) {
+    const t=tasks[i];
+    const papers=activePapers(t).filter(p=>!p.blank);
+    button.querySelector("small").textContent=papers.filter(p=>stats(p).complete).length+" / "+papers.length;
+    button.setAttribute("aria-pressed",String(t===task));
+  }
+}
+function batchNavigation() {
+  const nav=$("taskNav");
+  nav.replaceChildren();
+  const batch=batchTasks();
+  nav.hidden=batch.length<2||batch.length>5;
+  if(nav.hidden) return;
+  for(const t of batch) {
+    const button=document.createElement("button");
+    button.innerHTML="<b>"+escapeHTML(taskLabel(t))+"</b><small></small>";
+    button.title=t.title;
+    button.onclick=()=>{if(t!==task) selectTask(t)};
+    nav.append(button);
+  }
+  updateTaskProgress();
+}
+
+function markScore(x) {
+  return x.score<=0?"empty":x.score+1e-6>=x.max?"full":"some";
+}
+const exactPoints=x=>Number.isFinite(x)?String(+x.toFixed(6)):"—";
+function costTable(p,r,expand) {
+  const cells=p.breakdown[r.id];
+  const hits=cells.filter(x=>x.score>0).length;
+  const missed=cells.filter(x=>x.score+1e-6<x.max).length;
+  const rows=cells.map(x=>{
+    const label=x.net?`<button type="button" class="link" data-locate="${escapeHTML(x.net)}" title="在当前看板定位 ${escapeHTML(x.net)}">${escapeHTML(x.name)}</button>`:escapeHTML(x.name);
+    return `<tr class="${markScore(x)}"><td>${label}</td><td>${escapeHTML(x.why)}</td>
+      <td class="amount"><strong>${exactPoints(x.score)}</strong>${x.max===0?"（额外扣分）":" / "+exactPoints(x.max)}</td></tr>`;
+  }).join("");
+  return `<div class="cost" data-mode="all">
+      <div class="row wrap costhead">
+        <b>复评明细</b>
+        <button data-set="all" aria-pressed="true">全部 ${cells.length}</button>
+        <button data-set="earned" aria-pressed="false" ${hits?"":"disabled"}>得分 ${hits}</button>
+        <button data-set="lost" aria-pressed="false" ${missed?"":"disabled"}>扣分 ${missed}</button>
+        <span class="grow"></span><b class="costloss">${Math.abs(r.limit-r.original)<.00001?"本项满分":"扣 "+exactPoints(r.limit-r.original)+" 分"}</b>
+      </div>
+      <div class="costbody ${expand?"expanded":""}"><table><thead><tr><th>检查对象</th><th>测量与给分依据</th><th>得分 / 满分</th></tr></thead><tbody>${rows}</tbody></table></div>
+      ${cells.length>5?`<button class="link resize-cost">${expand?"收起明细":"展开全部明细"}</button>`:""}
+    </div>`;
+}
+$("sheet").addEventListener("click",event=>{
+  const btn=event.target.closest("button");
+  const box=btn?.closest(".cost");
+  if(!box) return;
+  if(btn.dataset.locate) {
+    fold(false);
+    if(!geometry) {tell("请等板图加载完成后再定位");return}
+    layer="";renderLayers();focusNet(btn.dataset.locate);
+    return;
+  }
+  const body=box.querySelector(".costbody");
+  if(btn.dataset.set) {
+    box.dataset.mode=btn.dataset.set;
+    body.scrollTop=0;
+    for(const b of box.querySelectorAll("[data-set]")) b.setAttribute("aria-pressed",String(b===btn));
+  }
+  if(btn.classList.contains("resize-cost")) {
+    btn.textContent=body.classList.toggle("expanded")?"收起明细":"展开全部明细";
+  }
+});
+// Stored papers are matched to the actual trial and board. Never restore by display order.
+function boardHash(value) {
+  if(Array.isArray(value)&&value.length===1) value=value[0];
+  return typeof value==="string" && /^[0-9a-f]{64}$/i.test(value)?value.toLowerCase():null;
+}
+function sameLegacyPaper(p,obj) {
+  if(!p.hashes.length || !Array.isArray(obj.hashes) || obj.hashes.length!==p.hashes.length) return false;
+  if(obj.name!==p.name || !p.hashes.every((h,i)=>h===obj.hashes[i]) || p.run.model && p.run.model!==obj.model) return false;
+  return obj.criteria?.length===p.rows.length && p.rows.every((row,i)=>{
+    const old=obj.criteria[i];
+    return row.id===old.id && row.limit===old.limit && row.original===old.original;
+  });
+}
+async function recoverPackage(t) {
+  const files=t.files.filter(f=>/^verifier\/validation\/专家标注\/(?:[^/]+_原始标注\.json|[0-9]{17}-[a-f0-9]{8}\/原始标注\.json)$/.test(f.path));
+  const sources=[];
+  for(const f of files) {
+    const data=await readJSON(f,t.errors);
+    const current=data.format==="pcb-review/1";
+    const record=current?data.task:(data.tasks?.length===1?data.tasks[0]:data);
+    const papers=current?data.papers:record.papers;
+    if(!Array.isArray(papers) || !record) continue;
+    if(current && record.key!==t.key) continue;
+    if(!current && String(record.version)!==t.version &&
+       !(record.version===t.answerVersion && record.scoring===t.scorer)) continue;
+    sources.push({papers,current,scoring:record.scoring,time:data.savedAt||"",name:last(parent(f.path).slice(0,-1))});
+  }
+  sources.sort((a,b)=>b.time.localeCompare(a.time));
+  for(const p of t.papers) {
+    if(p.mismatch) continue;
+    for(const src of sources) {
+      const obj=src.papers.find(o=>src.current?o.fingerprint===p.fingerprint:sameLegacyPaper(p,o));
+      if(!obj?.record||!validateRecord(p,obj.record)) continue;
+      if(p.local && (p.record.editedAt||"")>=src.time) break;
+      p.record=obj.record;
+      if(!src.current && obj.original!=null) {
+        p.record.history={version:src.scoring||t.scorer||"",score:obj.original,
+          points:Object.fromEntries(obj.criteria.map(row=>[row.id,row.original]))};
+      }
+      p.fromPackage=src.time||src.name;
+      break;
+    }
+  }
+}
+
+function explainRow(row) {
+  const raw=row.raw||{};
+  const reason=raw.review?.reason||raw.reason||raw.comment||raw.deduction_reason;
+  const parts=[];
+  if(row.original!==null) parts.push("获得 "+row.original+" / "+row.limit+" 分，距满分 "+fmt(row.limit-row.original)+" 分");
+  if(row.method) parts.push("测量方法　"+row.method);
+  if(reason) parts.push("判定说明　"+reason);
+  const fields=[];
+  function walk(data,key,depth) {
+    if(fields.length>=120 || depth>7) return;
+    if(data!==null && typeof data==="object") {
+      for(const [name,child] of Object.entries(data)) {
+        if(fields.length>=120) break;
+        if(!depth && /^(?:id|name|title|max|maximum|criterion|criterion_text|expert_text|expert_original|measurement_method|points|score)$/.test(name)) continue;
+        walk(child,key?key+" / "+name:name,depth+1);
+      }
+    } else if(data!==null) {
+      const label=data===true?"是":data===false?"否":String(data);
+      fields.push("<tr><td>"+escapeHTML(key)+"</td><td>"+escapeHTML(label)+"</td></tr>");
+    }
+  }
+  walk(raw.evidence??raw.stage??raw,"",0);
+  return parts.map(s=>"<p>"+escapeHTML(s)+"</p>").join("")+
+    (fields.length?"<table>"+fields.join("")+"</table>":"")+
+    "<details><summary>完整原始数据</summary><pre>"+escapeHTML(JSON.stringify(raw,null,2))+"</pre></details>";
+}
+
+function accepted(data) {
+  const flags=[data.engineering_pass,data.release_pass,data.passed,data.full_acceptance,
+    data.engineering_release_ok,data.full_board?.accepted,data.evidence?.all_requirements_pass]
+    .filter(v=>typeof v==="boolean");
+  return flags.length && flags.every(v=>v===flags[0])?flags[0]:null;
+}
+function labelTime(p,task) {
+  if(p.record.history) return p.record.history;
+  if(p.original===null) return null;
+  const version=p.run.scorer_version||p.data.scorer_version||p.data.verifier_version||p.data.scoring_version||task.scorer||"";
+  const hash=p.run.scorer_sha256||p.data.scorer_sha256;
+  const points=p.rows.every(r=>r.original!==null)?Object.fromEntries(p.rows.map(r=>[r.id,r.original])):undefined;
+  return {version,score:p.original,passed:accepted(p.data),points,scorer_sha256:hash};
+}
+function comparison(task,selected) {
+  const items=task.template.length?task.template:task.papers[0].rows;
+  const rows=[["试次","模型",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","工程通过",
+    "标注时评分版","标注时机评","专家分","人工减机评","分差说明"]];
+  function add(name,model,details,total,data,old={},human=null,note="") {
+    const points=items.map(item=>details.find(row=>row.id===item.id)?.original);
+    const pass=accepted(data);
+    rows.push([name,model,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
+      human!==null && total!==null?Number((human-total).toFixed(10)):"",note]);
+  }
+  if(task.refScore) add("gold","金标",task.template,task.reference.score??task.reference.total,task.reference);
+  const s=stats(selected);
+  add(selected.run.trial_id||selected.name,selected.run.model,selected.rows,selected.original,selected.data,
+      s.complete?labelTime(selected,task):null,s.total,selected.record.overall);
+  function cell(value) {
+    let text=String(value??"");
+    if(typeof value==="string"&&/^\s*[=+\-@]/.test(text)) text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }
+  return rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+}
+function wasEdited(p) {
+  return typeof p.record.passed==="boolean" || p.record.overall.trim() || p.record.adjusted!=="" ||
+    p.record.items.some(x=>x.value!==""||x.note.trim()||x.photos.length||x.vlm);
+}
+// Match Decimal(str(expert)) - Decimal(str(vlm)) in the authoring checker.
+function subjectiveDifference(expert,vlm) {
+  const parts=[expert,vlm].map(n=>{
+    const [mantissa,power="0"]=String(n).split("e");
+    const [whole,fraction=""]=mantissa.split(".");
+    return {units:BigInt(whole+fraction),scale:fraction.length-Number(power)};
+  });
+  const scale=Math.max(0,...parts.map(p=>p.scale));
+  const [a,b]=parts.map(p=>p.units*10n**BigInt(scale-p.scale));
+  return Number(String(a-b)+"e-"+scale);
+}
+function prepareExport(task,selected) {
+  if(selected.mismatch||stats(selected).invalid||!validateRecord(selected,selected.record)) {
+    throw Error(selected.name+" 存在分数越界、无效记录或摘要不符，请核对或跳过。");
+  }
+  const papers=[selected];
+  const stamp=new Date().toISOString().replace(/\D/g,"")+"-"+crypto.randomUUID().slice(0,8);
+  const dir="verifier/validation/专家标注/"+stamp+"/";
+  const review="review/专家标注/"+stamp+"/";
+  const data=snapshot(task,papers);
+  data.subjective=[];
+  const files={};
+  const record=review+"主观评述.json";
+  for(const p of data.papers) {
+    p.record.items.forEach((item,i)=>{
+      if(item.vlm==null||item.vlm==="") return;
+      const r=p.criteria[i],vlm=num(item.vlm),expert=num(item.value);
+      if(vlm===null||vlm<0||vlm>r.limit||expert===null||!item.photos.length||!item.note.trim()) {
+        throw Error(p.name+" · "+r.title+" 请填写有效的视觉模型分、专家分、评语并附图。");
+      }
+      const image=review+"evidence-"+(data.subjective.length+1)+".png";
+      files[image]=item.photos[0].src;
+      data.subjective.push({id:p.trial,item:r.id,vlm,expert,difference:subjectiveDifference(expert,vlm),
+        image,record,comment:item.note});
+    });
+  }
+  if(data.subjective.length) files[record]=JSON.stringify(data.subjective,null,2);
+  const {text,images}=report(task,true,papers);
+  for(const [path,src] of images) files[dir+path]=src;
+  files[dir+"原始标注.json"]=JSON.stringify(data,null,2);
+  files[dir+"专家评述.md"]=text;
+  files[dir+"评分对照.csv"]=comparison(task,selected);
+  return {root:task.root,stamp,files,config:task.configHash,dir};
+}
+
+async function requestLocal(path,options) {
+  const response=await fetch(path,options);
+  if(!response.ok) throw Error((await response.json()).error||"本地服务不可用");
+  return response;
+}
+async function openLocal() {
+  const catalog=await (await requestLocal("catalog")).json();
+  const list=catalog.files.map(([path,size],i)=>entry(path,size,async()=>{
+    const response=await requestLocal("file/"+i);
+    return new Uint8Array(await response.arrayBuffer());
+  }));
+  await importEntries([],false,[{list,name:catalog.name,bridge:catalog}]);
+}
+function localWriter(t) {
+  return t.source?.bound?.writer||t.source?.bridge;
+}
+function localPath(base,child) {
+  return base+(base.endsWith("/")||base.endsWith("\\")?"":base.includes("\\")?"\\":"/")+
+    (base.includes("\\")?child.replaceAll("/","\\"):child);
+}
+function promptFiles(t,payload) {
+  const writer=localWriter(t);
+  if(!writer?.path) return '<p class="warn">此页尚未绑定阅卷目录。请由打分负责人通过启动器绑定本题，草稿已保留。</p>';
+  const groups=new Map();
+  for(const file of Object.keys(payload.files)) {
+    const folder=parent(file);
+    if(!groups.has(folder)) groups.set(folder,[]);
+    groups.get(folder).push(last(file));
+  }
+  const sections=[];
+  for(const [folder,files] of groups) {
+    const path=localPath(writer.path,t.root+folder);
+    sections.push('<section><b>新增 '+files.length+' 个文件</b><div class="outPath">'+escapeHTML(path)+'</div>'+
+      '<div class="outFiles">'+files.map(file=>'<span>'+escapeHTML(file)+'</span>').join("")+'</div></section>');
+  }
+  const index=t.source.bound?.index||t.source.list?.find(f=>last(f.path)==="MANIFEST.json"&&t.root.startsWith(parent(f.path)));
+  if(index) sections.push('<section><b>同步更新清单</b><div class="outPath">'+escapeHTML(localPath(writer.path,index.path))+'</div></section>');
+  return sections.join("");
+}
+
+async function writeConfirmed(t,payload) {
+  const writer=localWriter(t);
+  const url=writer.port?"http://127.0.0.1:"+writer.port+"/"+writer.token+"/":"";
+  try {
+    const actual=await (await requestLocal(url+"destination")).json();
+    if(actual.path!==writer.path||!actual.roots.includes(t.root)) throw Error("保存服务绑定了其他目录或题号，请核对本批阅卷目录。");
+    const request={...payload,destination:writer.path,revision:actual.revision};
+    const response=await requestLocal(url+"export",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(request)
+    });
+    const result=await response.json();
+    if(result.path!==writer.path) throw Error("回执路径与本次确认不一致，请检查保存结果。");
+    return localPath(result.path,payload.root+payload.dir+"原始标注.json");
+  } catch(e) {
+    if(e instanceof TypeError) throw Error("本机保存服务未连接。请保留当前页面，启动同批次的「启动专家打分.cmd」后重试。");
+    throw e;
+  }
+}
+function confirmReviews() {
+  if(importing||!task?.config) return;
+  const queue=[];
+  for(const t of tasks) {
+    if(!t.config||t.demo) continue;
+    for(const p of reportPapers(t)) {
+      if(!p.blank&&wasEdited(p)&&(!p.savedReview||p.unsaved)) queue.push({t,p});
+    }
+  }
+  if(!queue.length) {
+    dialog("保存确认单","<p>当前没有待保存的答卷。请先填写分数或评语，并在成绩汇总中勾选相应答卷。</p>");
+    return;
+  }
+  const results=[];
+  const title=({t,p})=>taskLabel(t)+" · "+p.name;
+  const modal=$("modal");
+  let busy=false;
+  function finish() {
+    modal.oncancel=null;
+    $("close").onclick=closeDialog;
+    const count=results.filter(row=>row.path).length;
+    const pending=queue.length-results.length;
+    status("已保存 "+count+" 份 · 跳过 "+(results.length-count)+" 份 · 待处理 "+pending+" 份");
+    const rows=queue.map((entry,i)=>{
+      const result=results[i];
+      const state=!result?"待处理":result.path?"已保存":"已跳过";
+      return '<section><b>'+state+"　"+escapeHTML(title(entry))+'</b>'+
+        (result?.path?'<div class="outPath">'+escapeHTML(result.path)+'</div>':"")+'</section>';
+    });
+    dialog("本次已保存 "+count+" / "+queue.length+" 份",'<div class="savePlan">'+rows.join("")+
+      '<button id="doneSaving" class="primary">完成</button></div>',"wide");
+    $("doneSaving").onclick=closeDialog;
+  }
+  function next() {
+    if(results.length===queue.length) return finish();
+    const entry=queue[results.length];
+    const {t,p}=entry;
+    let payload;
+    let error="";
+    try {payload=prepareExport(t,p)} catch(e) {error=e.message}
+    const boards=p.boards.map(board=>board.path).join("、");
+    const score=stats(p);
+    const heading=escapeHTML(title(entry))+"　"+escapeHTML(t.title);
+    const verdict=score.complete?"人工分 "+fmt(score.total)+" / "+fmt(score.max):"草稿 · 已填 "+score.count+" / "+rules(p).length+" 项";
+    const remaining=queue.slice(results.length+1).some(row=>row.t===t);
+    const previous=results.at(-1);
+    dialog("保存确认单　"+(results.length+1)+" / "+queue.length,
+      '<div class="savePlan">'+(previous?'<small>'+escapeHTML(title(queue[results.length-1]))+(previous.path?" 已保存":" 已跳过")+'</small>':"")+
+      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict].filter(Boolean).join("　"))+'</p>'+
+      (boards?'<div class="outPath">答卷 PCB　'+escapeHTML(boards)+'</div>':"")+'</div>'+
+      (payload?promptFiles(t,payload):"")+'<p id="saveError" role="alert" class="warn">'+escapeHTML(error)+'</p>'+
+      '<div class="saveActions row wrap"><button id="endSaving">结束本次保存</button><div class="grow"></div>'+
+      (remaining?'<button id="skipTask">跳过本题剩余卷</button>':"")+
+      '<button id="skipReview">有异议，跳过本卷</button><button class="primary" id="confirmReview">确认保存本卷</button></div></div>',"wide");
+    const end=()=>{if(!busy) finish()};
+    $("close").onclick=end;
+    modal.oncancel=e=>{e.preventDefault();end()};
+    $("endSaving").onclick=end;
+    $("skipReview").onclick=()=>{results.push({});next()};
+    if(remaining) $("skipTask").onclick=()=>{
+      while(queue[results.length]?.t===t) results.push({});
+      next();
+    };
+    const confirm=$("confirmReview");
+    confirm.disabled=!payload||!localWriter(t)?.path;
+    confirm.onclick=async()=>{
+      if(busy||confirm.disabled||!confirm.isConnected) return;
+      busy=true;
+      const controls=modal.querySelectorAll("button");
+      for(const button of controls) button.disabled=true;
+      confirm.textContent="正在核对并保存…";
+      $("saveError").textContent="";
+      try {
+        const path=await writeConfirmed(t,payload);
+        p.savedReview=path;
+        p.unsaved=false;
+        results.push({path});
+      } catch(e) {
+        $("saveError").textContent=e.message;
+        confirm.textContent="重试保存本卷";
+        return;
+      } finally {
+        busy=false;
+        for(const button of controls) button.disabled=false;
+      }
+      next();
+    };
+  }
+  next();
+}
+$("toPackage").onclick=confirmReviews;
+if(location.hostname==="127.0.0.1" && /^\/[\w-]{32}\/$/.test(location.pathname)) openLocal().catch(problem);
+else openPreloaded().catch(problem);
+
+</script>
+</body>
+</html>
