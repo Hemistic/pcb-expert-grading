@@ -303,7 +303,7 @@ function confirmReviews() {
   }
   next();
 }
-$("toPackage").onclick=confirmReviews;
+$("toPackage").onclick=()=>portableTask(task)?confirmReturns():confirmReviews();
 if(location.hostname==="127.0.0.1" && /^\/[\w-]{32}\/$/.test(location.pathname)) openLocal().catch(problem);
 else openPreloaded().catch(problem);
 

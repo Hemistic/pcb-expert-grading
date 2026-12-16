@@ -358,7 +358,11 @@ const ready=new Promise(resolve=>{
     request.onerror=request.onblocked=()=>resolve();
   } catch {resolve()}
 });
-function draftKey(t,p){return (t.archived?"three-set-v1:":"")+t.key+":"+p.fingerprint}
+const portableTask=t=>!!t?.source?.bound?.dispatch;
+function draftKey(t,p) {
+  const prefix=portableTask(t)?"offline:"+t.source.bound.dispatch+":" : t.archived?"three-set-v1:":"";
+  return prefix+t.key+":"+p.fingerprint;
+}
 async function restoreDraft(t,p) {
   const key=draftKey(t,p);
   await ready;
@@ -589,13 +593,13 @@ async function dropped(node,path="") {
 window.ondragover=e=>{
   if(!e.dataTransfer.types.includes("Files")) return;
   e.preventDefault();
-  $("dragover").hidden=false;
+  if(!portableTask(task)) $("dragover").hidden=false;
 };
 window.ondragleave=e=>{if(!e.relatedTarget) $("dragover").hidden=true};
 window.ondrop=async e=>{
   e.preventDefault();
   $("dragover").hidden=true;
-  if($("modal").open||importing) return;
+  if(portableTask(task)||$("modal").open||importing) return;
   try {
     const roots=Array.from(e.dataTransfer.items,i=>i.webkitGetAsEntry?.()).filter(Boolean);
     const files=roots.length?(await Promise.all(roots.map(n=>dropped(n)))).flat():Array.from(e.dataTransfer.files,file=>({file,path:file.name}));

@@ -809,7 +809,11 @@ const ready=new Promise(resolve=>{
     request.onerror=request.onblocked=()=>resolve();
   } catch {resolve()}
 });
-function draftKey(t,p){return (t.archived?"three-set-v1:":"")+t.key+":"+p.fingerprint}
+const portableTask=t=>!!t?.source?.bound?.dispatch;
+function draftKey(t,p) {
+  const prefix=portableTask(t)?"offline:"+t.source.bound.dispatch+":" : t.archived?"three-set-v1:":"";
+  return prefix+t.key+":"+p.fingerprint;
+}
 async function restoreDraft(t,p) {
   const key=draftKey(t,p);
   await ready;
@@ -1040,13 +1044,13 @@ async function dropped(node,path="") {
 window.ondragover=e=>{
   if(!e.dataTransfer.types.includes("Files")) return;
   e.preventDefault();
-  $("dragover").hidden=false;
+  if(!portableTask(task)) $("dragover").hidden=false;
 };
 window.ondragleave=e=>{if(!e.relatedTarget) $("dragover").hidden=true};
 window.ondrop=async e=>{
   e.preventDefault();
   $("dragover").hidden=true;
-  if($("modal").open||importing) return;
+  if(portableTask(task)||$("modal").open||importing) return;
   try {
     const roots=Array.from(e.dataTransfer.items,i=>i.webkitGetAsEntry?.()).filter(Boolean);
     const files=roots.length?(await Promise.all(roots.map(n=>dropped(n)))).flat():Array.from(e.dataTransfer.files,file=>({file,path:file.name}));
@@ -2196,12 +2200,14 @@ function selectTask(t,p) {
   if(!p) p=t.lastPaper;
   if(!p||!activePapers().includes(p)) p=activePapers()[0];
   $("toPackage").hidden=!t.config||t.demo;
-  $("toPackage").title="逐卷核对答卷、目标目录和文件清单";
-  $("toPackage").querySelector("span").textContent=tasks.length>1?"批量保存":"保存";
+  const portable=portableTask(t);
+  $("toPackage").title=portable?"逐卷确认并下载回传 ZIP":"逐卷核对答卷、目标目录和文件清单";
+  $("toPackage").querySelector("span").textContent=portable?"导出回传 ZIP":tasks.length>1?"批量保存":"保存";
   batchNavigation();
   $("home").hidden=true;
   document.body.classList.add("in-work");
   for(const id of ["work","taskPicker","docs","imports","exports"]) $(id).hidden=false;
+  $("imports").hidden=portable;
   $("taskPicker").innerHTML=tasks.map((a,i)=>`<option value="${i}">${escapeHTML((a.source?.bound?taskLabel(a):a.id)+" · "+a.title+(a.version?" · v"+a.version:""))}</option>`).join("");
   $("taskPicker").value=String(tasks.indexOf(t));
   $("taskPicker").title=t.title+" · "+t.id;
@@ -2277,7 +2283,7 @@ function paintSheet() {
   const guide=reviewGuide(paper);
   const proposal=quickProposal(task,paper,guide);
   const warnings=[];
-  if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
+  if(task.session) warnings.push((portableTask(task)?"离线阅卷":"内部阅卷")+" · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
   if(paper.blank) warnings.push("题包中未发现正式答卷。可先对照初始板与参考板，点「追加答卷」导入实卷。");
   else if(!paper.boards.length) warnings.push("本卷未附 PCB。看板显示可用的对照材料。");
@@ -2433,7 +2439,7 @@ const reportPapers=(t=task)=>activePapers(t).filter(p=>!p.omit);
 function summaryTable() {
   const papers=activePapers();
   $("sheet").innerHTML=`<div class="box" style="overflow:auto">
-    <div class="row wrap"><strong id="reportCount"></strong><small class="grow">勾选要保存的答卷。另存完整 JSON 可备份全部记录。</small><button id="exportNow">${icon("folder")}${$("toPackage").hidden?"导出所选":"保存所选"}</button></div>
+    <div class="row wrap"><strong id="reportCount"></strong><small class="grow">勾选要${portableTask(task)?"回传":"保存"}的答卷。另存完整 JSON 可备份全部记录。</small><button id="exportNow">${icon("folder")}${portableTask(task)?"回传所选":$("toPackage").hidden?"导出所选":"保存所选"}</button></div>
     <table><thead><tr><th><input type="checkbox" id="selectAll" aria-label="全选答卷"></th><th>答卷</th><th>${machineLabel()}</th><th>人工分</th><th>分差</th><th>进度</th><th>整卷评语</th></tr></thead><tbody>${papers.map((p,i)=>{
     const s=stats(p);
     return `<tr><td><input type="checkbox" aria-label="导出 ${escapeHTML(p.name)}" ${p.omit?"":"checked"}></td><td><button class="link" data-id="${i}">${escapeHTML(p.name)}</button></td><td>${fmt(p.original)}</td><td>${fmt(s.total)}</td><td>${s.complete&&p.original!==null?fmt(s.total-p.original):"—"}</td><td>${s.invalid?"越界":s.count+" / "+rules(p).length}</td><td>${escapeHTML(p.record.overall)}</td></tr>`;
@@ -2705,7 +2711,7 @@ $("exports").onclick=()=>{
   const complete=papers.filter(p=>stats(p).complete).length;
   choices("保存与导出",[
     ["file","导出 Markdown","一份 .md 文件，内嵌各卷分项、评语和截图",()=>download(name+".md",new Blob([report(task,false).text],{type:"text/markdown;charset=utf-8"}))],
-    ["zip","Markdown 与图片 ZIP","包含报告和独立 PNG，解压后可用相对路径查看",()=>{
+    ["zip",portableTask(task)?"报告与图片 ZIP（仅供自存）":"Markdown 与图片 ZIP","包含报告和独立 PNG，解压后可用相对路径查看",()=>{
       const {text,images}=report(task,true);
       const files=[["report.md",encoder.encode(text)]];
       for(const [path,src] of images) files.push([path,Uint8Array.from(atob(src.split(",")[1]),c=>c.charCodeAt(0))]);
@@ -2967,6 +2973,84 @@ $("sheet").addEventListener("click",event=>{
     btn.textContent=body.classList.toggle("expanded")?"收起明细":"展开全部明细";
   }
 });
+// 外发页复用评分台的逐卷快照、截图和评分对照，导出目标是浏览器下载目录。
+function confirmReturns() {
+  if (importing || !task?.session) return;
+  const batch = task.source.bound;
+  const selected = reportPapers().filter(p => !p.blank && wasEdited(p));
+  if (!selected.length) {
+    dialog("导出回传 ZIP", "<p>请先评卷，并在「成绩汇总」中勾选要回传的答卷。</p>");
+    return;
+  }
+  const confirmed = new Map();
+  let position = 0;
+
+  function finish() {
+    const missing = activePapers().filter(p => !confirmed.has(p.name)).map(p => p.name);
+    const filename = batch.label + "_回传_" + new Date().toISOString().replace(/\D/g, "").slice(0, 14) + ".zip";
+    dialog("核对回传清单", `<div class="savePlan">
+      <section><b>已确认 ${confirmed.size} / ${activePapers().length} 卷</b>
+      <p>${escapeHTML([...confirmed.keys()].join("、") || "尚未确认答卷")}</p></section>
+      ${missing.length ? "<section>本次未提交　" + escapeHTML(missing.join("、")) + "。草稿保留在当前浏览器。</section>" : ""}
+      <p>下载后，把这个 ZIP 发回给发卷人。</p>
+      <div class="outPath">${escapeHTML(filename)}</div>
+      <div class="row wrap"><button id="backToDesk">继续评分</button><div class="grow"></div>
+      <button class="primary" id="returnZip" ${confirmed.size ? "" : "disabled"}>下载回传 ZIP</button></div>
+    </div>`);
+    $("backToDesk").onclick = closeDialog;
+    $("returnZip").onclick = () => {
+      try {
+        const manifest = {format:"pcb-review-return/1", batch:batch.ticket, trials:[...confirmed.keys()]};
+        const entries = [["回传清单.json", encoder.encode(JSON.stringify(manifest))]];
+        for (const [name, payload] of confirmed) {
+          entries.push([name + ".json", encoder.encode(JSON.stringify(payload))]);
+        }
+        download(filename, makeZip(entries));
+        $("returnZip").textContent = "再次下载";
+        status("已请求下载 " + confirmed.size + " 份答卷");
+      } catch (err) {
+        tell(err.message);
+      }
+    };
+  }
+
+  function next() {
+    if (position === selected.length) return finish();
+    const p = selected[position++];
+    const total = stats(p);
+    let payload, error = "";
+    try {
+      if (!total.complete) throw Error("请补齐各项分数并检查范围，或先跳过本卷。");
+      if (p.record.custom || !task.session.available.includes(p.name)) throw Error("答卷或评分项与发卷清单不一致。");
+      payload = prepareExport(task, p);
+    } catch (err) {
+      error = err.message;
+    }
+    const files = payload ? Object.keys(payload.files).map(last).join("、") : "";
+    const missing = p.record.items.filter(item => !item.note.trim()).length;
+    const tips = [missing ? missing + " 项未写评语" : "", !p.record.overall.trim() ? "未写整卷评语" : ""].filter(Boolean);
+    dialog("逐卷确认　" + position + " / " + selected.length, `<div class="savePlan">
+      <div><h3>${escapeHTML(batch.label)}　${escapeHTML(p.name)}</h3>
+      <p>${escapeHTML(task.title)}　人工分 ${total.complete ? total.total + " / " + total.max : "未完成"}</p>
+      <div class="outPath">${escapeHTML(p.boards.map(b => b.path).join("、"))}</div></div>
+      <section>${p.record.items.map((item,i) => "<b>" + escapeHTML(p.rows[i].id) + "　" + escapeHTML(item.value || "—") + "</b>").join("　　")}
+      <p style="white-space:pre-wrap">${escapeHTML(p.record.overall)}</p>
+      <small>${escapeHTML(tips.join("，"))}</small></section>
+      ${payload ? `<section><b>回传内容</b><p>${escapeHTML(files)}</p><div class="outPath">收卷后提取到 ${escapeHTML(payload.root + payload.dir)}</div></section>` : ""}
+      <p role="alert" class="warn">${escapeHTML(error)}</p>
+      <div class="saveActions row wrap"><button id="endReturns">只导出已确认卷</button><div class="grow"></div>
+      <button id="skipReview">跳过本卷</button>
+      <button class="primary" id="confirmReview" ${payload ? "" : "disabled"}>确认本卷</button></div></div>`, "wide");
+    $("endReturns").disabled = !confirmed.size;
+    $("endReturns").onclick = finish;
+    $("skipReview").onclick = next;
+    $("confirmReview").onclick = () => {
+      confirmed.set(p.name, payload);
+      next();
+    };
+  }
+  next();
+}
 // Stored papers are matched to the actual trial and board. Never restore by display order.
 function boardHash(value) {
   if(Array.isArray(value)&&value.length===1) value=value[0];
@@ -3271,7 +3355,7 @@ function confirmReviews() {
   }
   next();
 }
-$("toPackage").onclick=confirmReviews;
+$("toPackage").onclick=()=>portableTask(task)?confirmReturns():confirmReviews();
 if(location.hostname==="127.0.0.1" && /^\/[\w-]{32}\/$/.test(location.pathname)) openLocal().catch(problem);
 else openPreloaded().catch(problem);
 

@@ -29,12 +29,14 @@ function selectTask(t,p) {
   if(!p) p=t.lastPaper;
   if(!p||!activePapers().includes(p)) p=activePapers()[0];
   $("toPackage").hidden=!t.config||t.demo;
-  $("toPackage").title="逐卷核对答卷、目标目录和文件清单";
-  $("toPackage").querySelector("span").textContent=tasks.length>1?"批量保存":"保存";
+  const portable=portableTask(t);
+  $("toPackage").title=portable?"逐卷确认并下载回传 ZIP":"逐卷核对答卷、目标目录和文件清单";
+  $("toPackage").querySelector("span").textContent=portable?"导出回传 ZIP":tasks.length>1?"批量保存":"保存";
   batchNavigation();
   $("home").hidden=true;
   document.body.classList.add("in-work");
   for(const id of ["work","taskPicker","docs","imports","exports"]) $(id).hidden=false;
+  $("imports").hidden=portable;
   $("taskPicker").innerHTML=tasks.map((a,i)=>`<option value="${i}">${escapeHTML((a.source?.bound?taskLabel(a):a.id)+" · "+a.title+(a.version?" · v"+a.version:""))}</option>`).join("");
   $("taskPicker").value=String(tasks.indexOf(t));
   $("taskPicker").title=t.title+" · "+t.id;
@@ -110,7 +112,7 @@ function paintSheet() {
   const guide=reviewGuide(paper);
   const proposal=quickProposal(task,paper,guide);
   const warnings=[];
-  if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
+  if(task.session) warnings.push((portableTask(task)?"离线阅卷":"内部阅卷")+" · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
   if(paper.blank) warnings.push("题包中未发现正式答卷。可先对照初始板与参考板，点「追加答卷」导入实卷。");
   else if(!paper.boards.length) warnings.push("本卷未附 PCB。看板显示可用的对照材料。");
@@ -266,7 +268,7 @@ const reportPapers=(t=task)=>activePapers(t).filter(p=>!p.omit);
 function summaryTable() {
   const papers=activePapers();
   $("sheet").innerHTML=`<div class="box" style="overflow:auto">
-    <div class="row wrap"><strong id="reportCount"></strong><small class="grow">勾选要保存的答卷。另存完整 JSON 可备份全部记录。</small><button id="exportNow">${icon("folder")}${$("toPackage").hidden?"导出所选":"保存所选"}</button></div>
+    <div class="row wrap"><strong id="reportCount"></strong><small class="grow">勾选要${portableTask(task)?"回传":"保存"}的答卷。另存完整 JSON 可备份全部记录。</small><button id="exportNow">${icon("folder")}${portableTask(task)?"回传所选":$("toPackage").hidden?"导出所选":"保存所选"}</button></div>
     <table><thead><tr><th><input type="checkbox" id="selectAll" aria-label="全选答卷"></th><th>答卷</th><th>${machineLabel()}</th><th>人工分</th><th>分差</th><th>进度</th><th>整卷评语</th></tr></thead><tbody>${papers.map((p,i)=>{
     const s=stats(p);
     return `<tr><td><input type="checkbox" aria-label="导出 ${escapeHTML(p.name)}" ${p.omit?"":"checked"}></td><td><button class="link" data-id="${i}">${escapeHTML(p.name)}</button></td><td>${fmt(p.original)}</td><td>${fmt(s.total)}</td><td>${s.complete&&p.original!==null?fmt(s.total-p.original):"—"}</td><td>${s.invalid?"越界":s.count+" / "+rules(p).length}</td><td>${escapeHTML(p.record.overall)}</td></tr>`;

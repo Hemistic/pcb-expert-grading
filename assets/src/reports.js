@@ -96,7 +96,7 @@ $("exports").onclick=()=>{
   const complete=papers.filter(p=>stats(p).complete).length;
   choices("保存与导出",[
     ["file","导出 Markdown","一份 .md 文件，内嵌各卷分项、评语和截图",()=>download(name+".md",new Blob([report(task,false).text],{type:"text/markdown;charset=utf-8"}))],
-    ["zip","Markdown 与图片 ZIP","包含报告和独立 PNG，解压后可用相对路径查看",()=>{
+    ["zip",portableTask(task)?"报告与图片 ZIP（仅供自存）":"Markdown 与图片 ZIP","包含报告和独立 PNG，解压后可用相对路径查看",()=>{
       const {text,images}=report(task,true);
       const files=[["report.md",encoder.encode(text)]];
       for(const [path,src] of images) files.push([path,Uint8Array.from(atob(src.split(",")[1]),c=>c.charCodeAt(0))]);
