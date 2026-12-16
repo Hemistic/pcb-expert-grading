@@ -153,8 +153,9 @@ function paintSheet() {
         <small>填写后请附图并写分项评语，导出时自动计算专家分减视觉模型分。</small></div></details>
     </article>`;
   }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
-    ${adviceLine(proposal,"final")}
-    <textarea id="overall" rows="3" placeholder="填写人机分差说明、复核意见或封顶依据">${escapeHTML(paper.record.overall)}</textarea>
+    ${proposal?.overall?overallReference(proposal.overall):""}
+    <label for="overall">请用自己的话评价评分标准和实际走线。若与机评分数不同，请说明理由。</label>
+    <textarea id="overall" rows="3" placeholder="哪条评分标准合理或需要调整？为什么？&#10;哪些线走得好，哪些线有问题？请结合具体网络说明。">${escapeHTML(paper.record.overall)}</textarea>
     <small class="warn" id="repeatedNote" hidden></small>
     <div class="row wrap"><label for="expertPass">专家工程验收</label>
       <select id="expertPass"><option value="">未判定</option><option value="yes">通过</option><option value="no">未通过</option></select></div>

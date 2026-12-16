@@ -85,11 +85,19 @@ function adviceHeader(proposal,guide) {
     </div>`;
 }
 
+function overallReference(text) {
+  const parts=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  // Earlier packets have a single free-form comment.
+  if(parts.length!==2) return `<div class="adviceLine"><b>终评参考</b><p>${escapeHTML(text)}</p></div>`;
+  return `<div class="adviceLine overallReference" role="group" aria-label="终评参考">
+    <div><b>评分标准是否合理</b><p>${escapeHTML(parts[0])}</p></div>
+    <div><b>板上走线质量</b><p>${escapeHTML(parts[1])}</p></div>
+  </div>`;
+}
+
 function adviceLine(proposal,i) {
   if(!proposal?.entries) return "";
-  const final=i==="final";
-  const note=final?proposal.overall:proposal.entries[i].note;
-  return `<div class="adviceLine"><b>${final?"终评参考":"评语参考"}</b><p>${escapeHTML(note)}</p></div>`;
+  return `<div class="adviceLine"><b>评语参考</b><p>${escapeHTML(proposal.entries[i].note)}</p></div>`;
 }
 
 function scoreSuggestion(proposal,i) {

@@ -192,9 +192,13 @@ def validate(advice, name, packet):
           "需给出建议总分、终评和核查依据 " + name)
     check(total == int(total), "建议总分须为整数 " + name)
     advice["total"] = int(total)
+    paragraphs = [line.strip() for line in advice["overall"].splitlines() if line.strip()]
+    check(len(paragraphs) == 2 and paragraphs[0] != paragraphs[1],
+          f"{name} 的参考终评请写两段，第一段判断评分标准是否合理并说明理由，第二段结合具体网络评价走线质量")
+    advice["overall"] = "\n".join(paragraphs)
     han_count = len(re.findall(r"[\u3400-\u4dbf\u4e00-\u9fff]", advice["overall"]))
     check(han_count >= 50,
-          f"{name} 的建议终评仅有 {han_count} 个汉字，请结合板上证据、工程影响与复查建议写到至少 50 个汉字")
+          f"{name} 的参考终评仅有 {han_count} 个汉字，请结合评分条款和具体走线写到至少 50 个汉字")
     subtotal = sum(row["score"] for row in rows.values())
     check(subtotal == total or (total < subtotal and text(advice.get("override"))),
           "分项之和与总分不同，请说明归零或封顶依据 " + name)

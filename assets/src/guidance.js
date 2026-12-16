@@ -284,13 +284,24 @@ function syncReviewTargets(guide) {
 }
 function reviewTemplates(guide,part) {
   const choices=[];
-  if(!part&&guide.totalIssue) {
-    choices.push(["总分复核","写明触发归零或封顶的条件、板上证据，以及你是否认可这个处理。"]);
+  if(!part) {
+    if(guide.totalIssue) {
+      choices.push(["总分复核","整卷归零或封顶的处理是否符合问题的严重程度？哪些走线受影响，哪些局部成果仍值得肯定？"]);
+    }
+    if(guide.parts.some(p=>p.blocked)) {
+      choices.push(["前置条件","前一项未通过就暂停下一项计分，是否合理？结合本卷的断点或已完成的局部走线说明。"]);
+    }
+    choices.push(
+      ["分值分配","哪项分值与实际影响相称，哪项偏重或偏轻？举一处走线说明这份板做得怎么样。"],
+      ["给分依据","哪条评分标准能反映走线质量？对照实际焊盘、走线或过孔，说明这卷的给分是否恰当。"],
+      ["遗漏或误判","评分标准漏掉了什么，或机评把哪里判错了？结合具体网络说明实际走线和应给的分数。"]
+    );
+    return choices;
   }
-  if(part?.blocked) {
+  if(part.blocked) {
     choices.push(["前置条件","哪项还没通过？请说明它为什么会影响本项计分，以及该先复查哪里。"]);
   }
-  if(part?part.loss>0:guide.parts.some(p=>p.loss>0)) {
+  if(part.loss>0) {
     choices.push(["扣分依据","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
   }
   choices.push(
@@ -303,7 +314,10 @@ function reviewTemplates(guide,part) {
 
 function sameReference(text,reference) {
   const clean=s=>s.normalize("NFKC").replace(/\s+/g,"").replace(/[。.!！?？]+$/,"");
-  return !!reference&&!!text&&clean(text)===clean(reference);
+  if(!reference||!text) return false;
+  const input=clean(text);
+  if(!input) return false;
+  return input===clean(reference)||reference.split(/\r?\n/).some(line=>clean(line)===input);
 }
 
 function rejectReference(event,previous,reference) {
@@ -322,11 +336,13 @@ function openReviewTemplate(guide,reference,index) {
   const choices=reviewTemplates(guide,part);
   const context=reference||(part?part.reason:guide.fact);
   const label=part?"分项评语":"整卷评语";
+  const example=!part&&reference?overallReference(reference):
+    context?`<div class="draft"><small>${reference?"评语参考":"机评依据"}</small><p>${escapeHTML(context)}</p></div>`:"";
   dialog("选择"+label+"模板",`<div class="stack templates">
     <div class="row wrap"><b>${escapeHTML(owner.name)}</b><small>${escapeHTML(part?.name||"整卷")}</small></div>
-    ${context?`<div class="draft"><small>${reference?"评语参考":"机评依据"}</small><p>${escapeHTML(context)}</p></div>`:""}
+    ${example}
     <div class="row wrap modes">${choices.map(([name])=>`<button>${name}</button>`).join("")}</div>
-    <label for="expertObservation"><strong>你的复核意见</strong></label>
+    <label for="expertObservation"><strong>${part?"你的复核意见":"你对评分标准和实际走线的评价"}</strong></label>
     <p id="writingPrompt"></p>
     <textarea rows="3" id="expertObservation" placeholder="用自己的话写下判断和依据"></textarea>
     <small class="warn" id="rewriteHint" hidden>请用自己的话转述后再写入。</small>
