@@ -183,16 +183,20 @@ def validate(advice, name, packet):
     for key, row in rows.items():
         check(isinstance(row, dict) and number(row.get("score")) and text(row.get("note")),
               f"{name} 的 {key} 缺建议分或评语")
+        check(row["score"] == int(row["score"]), f"{name} 的 {key} 建议分须为整数，请按整卷合计分配余分")
+        row["score"] = int(row["score"])
         if key in limits:
             check(row["score"] <= limits[key], f"{name} 的 {key} 超出满分")
     total = advice.get("total")
     check(number(total) and text(advice.get("overall")) and text(advice.get("evidence")),
           "需给出建议总分、终评和核查依据 " + name)
+    check(total == int(total), "建议总分须为整数 " + name)
+    advice["total"] = int(total)
     han_count = len(re.findall(r"[\u3400-\u4dbf\u4e00-\u9fff]", advice["overall"]))
     check(han_count >= 50,
           f"{name} 的建议终评仅有 {han_count} 个汉字，请结合板上证据、工程影响与复查建议写到至少 50 个汉字")
     subtotal = sum(row["score"] for row in rows.values())
-    check(abs(subtotal - total) < 0.000051 or (total < subtotal and text(advice.get("override"))),
+    check(subtotal == total or (total < subtotal and text(advice.get("override"))),
           "分项之和与总分不同，请说明归零或封顶依据 " + name)
 
 
