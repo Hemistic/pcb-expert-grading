@@ -20,13 +20,14 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 PAGE = Path(__file__).resolve().parents[1] / "assets" / "PCB专家打分.html"
 DATA_TAG = b'<script type="application/json" id="reviewData">'
+ADVICE_TAG = b'<script type="application/json" id="reviewAdvice">'
 
 
-def split_page(content):
-    start = content.find(DATA_TAG)
+def split_page(content, tag=DATA_TAG):
+    start = content.find(tag)
     if start == -1:
         return content, b""
-    start += len(DATA_TAG)
+    start += len(tag)
     end = content.find(b"</script>", start)
     if end == -1:
         raise ValueError("预载数据不完整")
@@ -390,6 +391,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_data(package.destination())
             elif route == "":
                 template, _ = split_page(PAGE.read_bytes())
+                template, _ = split_page(template, ADVICE_TAG)
                 page = re.sub(rb"connect-src [^;]+;", b"connect-src 'self';", template, count=1)
                 self.send_data(page, "text/html; charset=utf-8")
             elif route == "catalog":

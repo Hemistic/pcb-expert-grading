@@ -452,6 +452,7 @@ async function loadBoard(b) {
     $("nets").innerHTML=Array.from(geo.names.values()).sort(collate.compare).map(n=>'<option value="'+escapeHTML(n)+'"></option>').join("");
     $("boardMsg").hidden=true;
     renderLayers();queueDraw();
+    syncReviewTargets();
   } catch(e) {
     if(id===loadId) $("boardMsg").textContent="板图读取失败 · "+e.message;
   }

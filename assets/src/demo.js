@@ -69,10 +69,26 @@ $("demo").onclick=async()=>{
   const board=(dir,v)=>({...entry(dir+"/sample.kicad_pcb",0,async()=>encoder.encode(v)),geometry:sampleBoard(v)});
   const t=await identifyTask([entry("instruction.md",text.length,async()=>encoder.encode(text))],"试评示例",[],[]);
   t.demo=true;t.start=[board("input","start")];t.gold=[board("gold","full")];
-  for(const [name,v,scores] of [["示例卷 A","gap",[75,17.5]],["示例卷 B","full",[80,20]]]) {
+  // The sample scorer misses the endpoint gap. The board review catches it.
+  for(const [name,v,scores] of [["示例卷 A","gap",[80,17.5]],["示例卷 B","full",[80,20]]]) {
     const score=JSON.stringify({score:sum(scores),items:scores.map((n,i)=>({name:t.publicRows[i].title,max:t.publicRows[i].limit,score:n}))});
     const f=entry(name+"/score.json",score.length,async()=>encoder.encode(score));
     await addGroups(t,[{name,files:[f],boards:[board(name,v)]}]);
+    const p=t.papers.at(-1),[connection,pair]=p.rows;
+    const gap=v==="gap";
+    connection.raw.evidence={net:"IO3_N"};
+    pair.raw.evidence={nets:["IO3_P","IO3_N"],reason:gap?"IO3_N 缺少后半段，无法与 IO3_P 全程并行":""};
+    p.exampleAdvice={
+      items:{
+        [connection.id]:{score:gap?75:80,note:gap?"IO3_N 从 U1 出来只走到板中间，J1 端还没接上。":"从 U1 到 J1 的信号线都接到了对应焊盘。"},
+        [pair.id]:{score:scores[1],note:gap?"IO3 这对线只并排走了前半段，补线时沿着正线走。":"各对线在同一面并排走，转角处也保持了间距。"}
+      },
+      total:gap?92.5:100,
+      overall:gap
+        ?"U1 到 J1 的其余信号都已接通，只有 IO3_N 在板中部断开，负端焊盘还处于开路状态。这对差分线也因此缺少后半段的同层伴走。建议沿 IO3_P 补齐负线，再复查两端的导通和转角处的线间距。"
+        :"从 U1 到 J1 的八对信号线连接完整，正负两线都落在对应焊盘上。各对走线在同一铜层并行，转角处也保持了间距，符合端点连接和成对布线的要求。建议保留现有走向，后续若移动接口，重点复查接插件附近的线间距。",
+      evidence:gap?"机评漏掉了 IO3_N 的断点。只接通了 15 根线，按端点要求应扣 5 分。":"示例板的各组端点和成对布线均满足题目要求。"
+    };
   }
   tasks=[t];selectTask(t);
 };

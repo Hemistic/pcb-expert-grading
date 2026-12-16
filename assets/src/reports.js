@@ -12,6 +12,7 @@ function report(task,external,papers=reportPapers(task)) {
     const s=stats(p);
     out.push("","## "+mdText(p.name),"");
     if(p.run.model) out.push("模型　"+mdText(p.run.model),"");
+    if(p.record.assisted===true) out.push("本卷填写时使用了 PCB 快审建议。","");
     if(p.reward!==null) out.push("Harbor reward　"+p.reward,"");
     if(p.mismatch) out.push("PCB 指纹与评分记录不同，需复核。","");
     for(const [i,b] of p.boards.entries()) out.push(mdText(b.path)+"　SHA-256　"+p.hashes[i],"");

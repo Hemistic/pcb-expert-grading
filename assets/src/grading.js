@@ -49,6 +49,10 @@ function selectTask(t,p) {
 }
 $("taskPicker").onchange=()=>selectTask(tasks[+$("taskPicker").value]);
 function choosePaper(p) {
+  if(p!==paper) {
+    highlight=$("net").value="";
+    autoFit=true;
+  }
   paper=task.lastPaper=p;
   if(tab==="all") tab="grade";
   boardMenu();
@@ -96,12 +100,15 @@ $("fill").onclick=()=>{
   $("scroll").scrollTop=prev;
 };
 function paintSheet() {
+  $("sheet").oninput=null;
   document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));
   $("scroll").scrollTop=0;
   $("rubric").hidden=tab!=="grade"||!!task.session||!!task.archived;
   if(tab==="all") return summaryTable();
   if(tab==="measure") return evidence();
   const rows=rules(paper),s=stats(paper);
+  const guide=reviewGuide(paper);
+  const proposal=quickProposal(task,paper);
   const warnings=[];
   if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
@@ -113,16 +120,16 @@ function paintSheet() {
   if(paper.post&&!paper.boards.length) warnings.push("可追加原卷或单块 PCB，系统将按板文件 SHA-256 匹配。");
   if(paper.run.task_version && task.version && String(paper.run.task_version)!==task.version) warnings.push("本卷作答版本为 "+paper.run.task_version+"，当前题目版本为 "+task.version+"。");
   if(!paper.record.custom && Math.abs(paper.max-s.max)>.001) warnings.push("分项满分合计与原卷满分不同，请核对分项或设置最终分。");
-  if(paper.original!==null && rows.every(canAdopt) && Math.abs(sum(rows.map(r=>r.original))-paper.original)>.011) warnings.push("原卷总分与逐项相加结果不同，请核对封顶规则。可在卷末指定最终分。");
   const block=warnings.length?'<div class="notice">'+warnings.map(escapeHTML).join("<br>")+'</div>':"";
-  $("sheet").innerHTML=block+rows.map((r,i)=>{
+  $("sheet").innerHTML=block+reviewPanel(guide,proposal)+rows.map((r,i)=>{
     const item=paper.record.items[i];
     return `<article class="item">
       <div class="top">
         <div>
           <h3>${escapeHTML(r.title)}</h3>
-          ${r.raw?.evidence?.blocked_by?"<p class='warn'>机评跳过本项，前置项 "+escapeHTML(r.raw.evidence.blocked_by)+" 未满分。"+escapeHTML(r.raw.evidence.reason||"")+"</p>":""}
+          ${proposal?.entries?`<div class="locations" data-targets="${i}"></div>`:partHint(guide.parts[i],i)}
           ${r.rule && r.rule!==r.title?"<p>"+escapeHTML(r.rule)+"</p>":""}
+          ${adviceLine(proposal,i)}
           ${r.raw||r.method?'<details><summary>给分明细与测量依据</summary><div class="detail"></div></details>':""}
         </div>
         <div class="row">
@@ -132,7 +139,8 @@ function paintSheet() {
         </div>
       </div>
       <div class="edit">
-        <textarea rows="1" aria-label="分项评语" placeholder="填写评分意见或扣分原因">${escapeHTML(item.note)}</textarea>
+        <textarea rows="${item.note?2:1}" aria-label="分项评语" placeholder="填写评分意见或扣分原因">${escapeHTML(item.note)}</textarea>
+        <button class="partTemplate">${icon("edit")}评语模板</button>
         <button class="capture" ${boards.length?"":"disabled"}>${icon("camera")}截取板图</button>
         <button class="attach">${icon("image")}附图</button>
       </div>
@@ -141,8 +149,10 @@ function paintSheet() {
         <div class="row wrap"><label>视觉模型分 <input class="vlm" type="number" min="0" max="${r.limit}" step="any" value="${escapeHTML(item.vlm||"")}" placeholder="可选"></label>
         <small>填写后请附图并写分项评语，导出时自动计算专家分减视觉模型分。</small></div></details>
     </article>`;
-  }).join("")+`<section class="box stack"><div class="row wrap"><h3 class="grow">整卷评语</h3><small id="count"></small><strong id="sum"></strong></div>
+  }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
+    ${adviceLine(proposal,"final")}
     <textarea id="overall" rows="3" placeholder="填写人机分差说明、复核意见或封顶依据">${escapeHTML(paper.record.overall)}</textarea>
+    <small class="warn" id="repeatedNote" hidden></small>
     <div class="row wrap"><label for="expertPass">专家工程验收</label>
       <select id="expertPass"><option value="">未判定</option><option value="yes">通过</option><option value="no">未通过</option></select></div>
     <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
@@ -162,8 +172,12 @@ function paintSheet() {
         next.focus();next.select();
       }
     };
-    el.querySelector(".adopt").onclick=()=>{input.value=String(r.original);input.oninput()};
-    note.oninput=()=>{item.note=note.value;save()};
+    el.querySelector(".adopt").onclick=()=>{input.value=String(r.original);input.dispatchEvent(new Event("input",{bubbles:true}))};
+    note.oninput=()=>{
+      item.note=note.value;
+      note.rows=item.note?2:1;
+      save();
+    };
     const details=el.querySelector("details:not(.subjective)");
     if(details) details.ontoggle=()=>{
       if(!el.isConnected||!details.open||el.querySelector(".detail").childElementCount) return;
@@ -212,7 +226,10 @@ function paintSheet() {
       $("photos").click();
     };
   });
-  $("overall").oninput=e=>{paper.record.overall=e.target.value;save()};
+  bindReviewGuide(guide);
+  bindAdvice(proposal);
+  checkReviewRepeat();
+  $("overall").oninput=e=>{paper.record.overall=e.target.value;checkReviewRepeat();save()};
   $("adjusted").oninput=e=>{paper.record.adjusted=e.target.value;delete paper.record.history;storeChange()};
   $("next").onclick=()=>{
     const papers=activePapers(),i=papers.indexOf(paper);

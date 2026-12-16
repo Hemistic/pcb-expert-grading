@@ -66,6 +66,11 @@ async function openPreloaded() {
   try {
     const bound=JSON.parse(data.textContent);
     data.textContent="";
+    const advice=$("reviewAdvice");
+    if(advice.textContent) {
+      bound.advice=JSON.parse(advice.textContent);
+      advice.textContent="";
+    }
     const list=bound.files.map(([name,size,value])=>entry(name,size,()=>inflateReview(value)));
     delete bound.files;
     await importEntries([],false,[{name:bound.folder,list,bound}]);

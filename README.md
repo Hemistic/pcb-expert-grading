@@ -16,7 +16,9 @@ git clone https://github.com/Hemistic/pcb-expert-grading.git "$env:USERPROFILE\.
 
 在 Codex 中指定题号，例如「用 `$pcb-expert-grading` 标注第 5、7、12 题」。技能会先追溯相关对话，核对最新有效答卷、本地评分器和复评记录。验证或返修证据不足时，逐题询问是否继续。
 
-已核准材料后，可在仓库根目录用一条命令生成页面并启动本机保存服务。将示例目录和题号换成本批实际值。
+材料核准后，Codex 可按[并行快审与建议评分](SKILL.md#并行快审与建议评分)准备分项建议和整卷终评。专家可以逐项或整卷采用建议，再编辑草稿。建议总分与机评总分的差值上限为整卷满分的 5%。试用时打开[通用 HTML 模板](assets/PCB专家打分模板.html)，点击“试评示例”。
+
+如需直接手工阅卷，可在仓库根目录运行以下命令。将示例目录和题号换成本批实际值。
 
 ```powershell
 python -B -X utf8 scripts/build.py --package "阅卷根目录" --tasks 5 7 12 --serve

@@ -4,8 +4,9 @@ import json
 from pathlib import Path
 import re
 import zipfile
-from grade import DATA_TAG, PAGE, serve, split_page, staging_directory
+from grade import ADVICE_TAG, DATA_TAG, PAGE, serve, split_page, staging_directory
 from preload import prepare_batch
+from quick_review import collect
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "assets" / "src"
@@ -23,6 +24,7 @@ TOOLS = (
     "scripts/build.py",
     "scripts/preload.py",
     "scripts/materials.py",
+    "scripts/quick_review.py",
 )
 
 
@@ -95,9 +97,12 @@ def main():
     parser.add_argument("--tasks", nargs="+", help="按顺序预载指定的题号，例如 5 7 12 或 T5 T7 T12")
     parser.add_argument("--materials", type=Path, help="已核准的同版历史网页，或含 HTML 和试次核对 CSV 的目录")
     parser.add_argument("--evidence", nargs="+", type=Path, default=[], help="本批评分器、候选或复评回执文件，逐个校验内容变化")
+    parser.add_argument("--advice", type=Path, help="将本批快审目录的分项建议、终评和核查依据写入已预载的网页")
     parser.add_argument("--serve", action="store_true", help="生成后直接启动本批保存服务")
     parser.add_argument("--no-browser", action="store_true", help="与 --serve 同用，交由代理打开网页")
     args = parser.parse_args()
+    if args.advice and (args.clear or args.check):
+        parser.error("--advice 不能同时清空或仅检查网页")
     if (args.tasks or args.materials or args.evidence or args.serve) and not args.package:
         parser.error("--tasks、--materials、--evidence 和 --serve 需与 --package 一起使用")
     if args.no_browser and not args.serve:
@@ -113,6 +118,7 @@ def main():
 
     existing = PAGE.read_bytes() if PAGE.exists() else b""
     shell, previous = split_page(existing)
+    shell, previous_advice = split_page(shell, ADVICE_TAG)
     if args.package:
         data, batch, writer = prepare_batch(args.package, args.tasks, args.materials, previous, args.evidence)
     else:
@@ -125,8 +131,12 @@ def main():
         shell_target = template.replace(b"connect-src 'none'", b"connect-src " + origin.encode(), 1)
     else:
         shell_target = template
-    if data != previous or shell != shell_target or not existing:
-        update(PAGE, shell_target.replace(DATA_TAG, DATA_TAG + data, 1), args.check)
+    advice = previous_advice if data and data == previous else b""
+    if args.advice:
+        advice = collect(data, args.advice)
+    if data != previous or advice != previous_advice or shell != shell_target or not existing:
+        page = shell_target.replace(ADVICE_TAG, ADVICE_TAG + advice, 1)
+        update(PAGE, page.replace(DATA_TAG, DATA_TAG + data, 1), args.check)
     print("评分页", PAGE, flush=True)
     if args.zip:
         package(sources, template)
