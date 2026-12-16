@@ -105,6 +105,8 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 #board .tools{padding:10px 16px;gap:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
 #boardSelect{max-width:min(21vw,285px);text-overflow:ellipsis}
 #net{width:min(20vw,240px)}
+#relatedNets{max-width:min(21vw,260px);text-overflow:ellipsis}
+#board .tools:has(#relatedNets:not([hidden])) #net{width:min(14vw,170px)}
 #net::placeholder{color:#a3b7c7}
 #stage{position:relative;flex:1;min-height:0;overflow:hidden}
 #pcb{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
@@ -140,14 +142,14 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .adviceSummary details{font-size:13px}
 .adviceSummary details p{color:#46596b}
 .adviceLine{background:#f1f7fa;border-left:3px solid #6995b1;border-radius:3px 8px 8px 3px;margin:10px 0;padding:7px 13px 10px;color:#30576d;font-size:13px}
-.adviceLine .row{gap:8px}
-.adviceLine button.link{font-weight:600;padding:3px 0}
+.scoreFields{display:grid;justify-items:end;gap:5px;font-size:13px}
+.scoreFields [data-accept]{font-weight:600;border:1px solid #b8ded4;background:var(--pale);padding:5px 10px}
+.scoreFields [data-accept]:disabled{opacity:.72;text-decoration:none}
 .adviceLine p,.item .adviceLine p{color:var(--ink);font-size:14px;line-height:1.65;margin:2px 0 0;overflow-wrap:anywhere}
 @media(max-width:640px){
   .adviceSummary button.primary{flex-basis:100%}
   .adviceLine{padding:7px 10px 9px}
-  .adviceLine .grow{display:none}
-  .adviceLine button.link{margin-left:auto}
+  .scoreFields{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 }
 .review p{margin:4px 0 9px;line-height:1.7;overflow-wrap:anywhere}
 .reviewNav,.locations{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -162,13 +164,10 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .partTemplate{color:var(--teal)}
 dialog.templateDialog{width:610px}
 .templates{gap:10px}
-.templates .include{display:flex;align-items:center;gap:6px;cursor:pointer}
-.templates input{accent-color:var(--teal);margin:0}
 .templates .modes{gap:6px;margin:4px 0}
 .modes button{font-size:13px;padding:6px 10px}
 .modes button[aria-pressed=true]{background:var(--pale);border-color:var(--teal);color:var(--teal);font-weight:600}
-.templates .draft{padding:12px 14px;border-radius:8px;background:var(--paper)}
-.draft p{white-space:pre-wrap;line-height:1.7;margin-top:4px}
+.templates .draft{padding:12px 14px;border-radius:8px;background:var(--paper);overflow-wrap:anywhere}
 .item:focus-within{border-color:#91c9be;box-shadow:0 1px 5px #1172620b}
 .item .top{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:20px}
 .item h3{font-size:16px;overflow-wrap:anywhere}
@@ -229,6 +228,8 @@ dialog.image{width:95vw}
  #board{height:37vh}#boardSelect{max-width:28vw}#net{width:26vw}#tabs{gap:12px}
  #gradehead button{padding:6px}#gradehead #fill{font-size:12px}
  #board .tools{flex-wrap:nowrap;overflow:auto}#board .tools>*{flex-shrink:0}
+ #board .tools:has(#relatedNets:not([hidden])) #net{width:20vw}
+ #relatedNets{max-width:40vw}
  #layers{flex-wrap:nowrap;overflow:auto}#layers button{flex-shrink:0}#board .tools .grow{flex:1}
 }
 @media(max-width:640px){
@@ -239,6 +240,9 @@ dialog.image{width:95vw}
  #gradehead{padding:7px 10px;gap:6px}#identity small{display:none}#identity{min-width:80px}#identity h2{font-size:14px}
  #totals{gap:8px}#totals b{font-size:15px}.item h3{font-size:15px}
  #tabs{gap:10px;font-size:13px}#scroll{padding:9px;scrollbar-gutter:auto}#boardSelect{max-width:32vw}
+ #board .tools:has(#relatedNets:not([hidden])) #boardSelect{max-width:20vw}
+ #board .tools:has(#relatedNets:not([hidden])) #net{width:16vw}
+ #relatedNets{max-width:min(42vw,calc(64vw - 115px))}
  #content{padding:14px}#layers button{padding:3px 4px}
 }
 .detail table{table-layout:fixed;width:100%;margin:8px 0}
@@ -337,7 +341,8 @@ dialog.image{width:95vw}
         <select id="boardSelect" aria-label="对照板"></select>
         <input class="viewaction" id="net" list="nets" type="search" placeholder="查网络 / 位号 / 线对" aria-label="查网络、位号或线对">
         <datalist id="nets"></datalist>
-        <button class="viewaction" id="locate" data-icon="target" title="定位并高亮"></button>
+        <button class="viewaction" id="locate" data-icon="target" title="定位器件及关联网络"></button>
+        <select class="viewaction" id="relatedNets" aria-label="器件关联网络" hidden></select>
         <div class="grow"></div>
         <button class="viewaction" id="minus" data-icon="minus" title="缩小"></button>
         <button class="viewaction" id="plus" data-icon="plus" title="放大"></button>
@@ -1063,7 +1068,7 @@ function parseBoard(bytes) {
   const point=(o,k)=>{const v=field(o,k);return v?[+v[1],+v[2]]:null};
   function net(o) {
     const n=field(o,"net");
-    return n ? n[2]??nets.get(n[1])??n[1] : "";
+    return n ? n[2]??nets.get(n[1])??(n[1]==="0"?"":n[1]) : "";
   }
   function readEdge(o,transform=p=>p) {
     if(value(o,"layer")!=="Edge.Cuts") return;
@@ -1286,7 +1291,7 @@ async function parseCached(file,id) {
 
 const palette=["#fb736b","#f3c153","#9b89fb","#49d4a6","#f08dc0","#7ed4ea","#f59740","#83a1df"];
 const color=(l,b=geometry)=>l==="B.Cu"?"#54afff":l==="F.Cu"?palette[0]:palette[(b.layers.indexOf(l)-1)%(palette.length-1)+1]||"#9bc5cd";
-let geometry,visibleBoard,worker,loadId=0,animation=0;
+let geometry,visibleBoard,boardFocus,worker,loadId=0,animation=0;
 let viewX=0,viewY=0,scale=1,autoFit=true,showZones=true,showRefs=false,highlight="",layer="";
 const cache=new Map();
 const canvas=$("pcb");
@@ -1326,16 +1331,34 @@ function queueDraw() {
   if(animation) return;
   animation=requestAnimationFrame(()=>{animation=0;renderBoard()});
 }
-function matching(b,query) {
+function boardSelection(b,query,requestedNet) {
   const term=query.trim().toUpperCase();
   if(!term) return null;
   const exact=b.names.has(term);
-  return obj=>{
-    const ref=obj.ref?.toUpperCase(),net=obj.net?.toUpperCase();
-    return exact ? ref===term||net===term : !!(net?.includes(term)||ref?.includes(term));
+  const device=b.pads.find(p=>p.ref?.toUpperCase()===term)?.ref;
+  const nets=new Map();
+  // Only collect nets on the selected footprint. A remote pad never adds its other nets.
+  if(device) for(const pad of b.pads) {
+    if(pad.ref!==device||!pad.net) continue;
+    if(!nets.has(pad.net)) nets.set(pad.net,new Set());
+    if(pad.no) nets.get(pad.net).add(pad.no);
+  }
+  const single=nets.has(requestedNet)?requestedNet:"";
+  const matches=name=>exact?name?.toUpperCase()===term:!!name?.toUpperCase().includes(term);
+  const netMatches=net=>device?(single?net===single:nets.has(net)):matches(net);
+  const endpoints=new Set();
+  for(const pad of b.pads) if(pad.ref&&netMatches(pad.net)) endpoints.add(pad.ref);
+  const filter=obj=>{
+    if(netMatches(obj.net)) return true;
+    if(!obj.ref) return false;
+    if(!obj.layers&&endpoints.size<=10&&endpoints.has(obj.ref)) return true;
+    return matches(obj.ref)&&(!single||!obj.layers);
   };
+  const tracks=b.tracks.filter(filter).length;
+  const label=[query,single||(device?nets.size+" 个关联网络":""),tracks?tracks+" 段走线":"未见走线"].filter(Boolean).join(" · ");
+  return {filter,device,nets,single,label};
 }
-function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
+function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels,device) {
   ctx.fillStyle="#0d1b29";ctx.fillRect(0,0,w,h);
   const grid=10**Math.ceil(Math.log10(12/zoom))*zoom;
   ctx.fillStyle="#24384a";
@@ -1366,7 +1389,8 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
       for(let i=0;i<z.xy.length;i+=2) z.path.lineTo(z.xy[i],z.xy[i+1]);
       z.path.closePath();
     }
-    ctx.globalAlpha=filter?filter(z)?.50:.018:diff?(choice?.21:.065):choice?.48:.15;
+    if(filter) ctx.globalAlpha=filter(z)?(device ? .14 : .50):.018;
+    else ctx.globalAlpha=diff?(choice?.21:.065):choice?.48:.15;
     ctx.strokeStyle=ctx.fillStyle=color(l,b);
     if(z.filled) ctx.fill(z.path,"evenodd");
     else {ctx.lineWidth=1/zoom;ctx.stroke(z.path)}
@@ -1398,6 +1422,11 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
         ctx.restore();
       }
       ctx.fill();
+      if(device&&pass&&p.ref===device) {
+        ctx.strokeStyle="#81ffe4";
+        ctx.lineWidth=1.5/zoom;
+        ctx.stroke();
+      }
       if(p.hole) {ctx.fillStyle="#0d1b29";ctx.beginPath();ctx.arc(p.x,p.y,p.hole/2,0,Math.PI*2);ctx.fill()}
       if(p.no && p.w*zoom>21 && p.h*zoom>15 && pass && !p.hole) {
         ctx.font=`${Math.min(11/zoom,p.w/(p.no.length*.8))}px monospace`;
@@ -1411,7 +1440,7 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
     if(!inView(r.x,r.y,1)||!r.ref||(filter&&!filter(r))||(choice && r.layer!==choice)) continue;
     ctx.font=`bold ${12/zoom}px monospace`;ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.strokeStyle="#0b1828";ctx.lineWidth=3/zoom;ctx.strokeText(r.ref,r.x,r.y);
-    ctx.fillStyle="#fff";ctx.fillText(r.ref,r.x,r.y);
+    ctx.fillStyle=r.ref===device?"#81ffe4":"#fff";ctx.fillText(r.ref,r.x,r.y);
   }
   ctx.restore();
 }
@@ -1437,10 +1466,10 @@ function renderBoard() {
   if(!geometry||!w||!h||$("board").classList.contains("fold")) return;
   if(autoFit) fit(geometry.rect);
   const ctx=contextFor(canvas,w,h);
-  renderGeometry(ctx,geometry,w,h,viewX,viewY,scale,layer,matching(geometry,highlight),showZones,showRefs);
+  renderGeometry(ctx,geometry,w,h,viewX,viewY,scale,layer,boardFocus?.filter,showZones,showRefs,boardFocus?.device);
   drawScale(ctx,w,h);
   const description=comparisonLabel(geometry,layer,showZones);
-  $("viewInfo").textContent=[visibleBoard.label,highlight,layer||"全部铜层",description||geometry.tracks.length+" 段走线"].filter(Boolean).join("　");
+  $("viewInfo").textContent=[boardFocus?.label,visibleBoard.label,layer||"全部铜层",description||(!boardFocus&&geometry.tracks.length+" 段走线")].filter(Boolean).join("　");
 }
 function renderLayers() {
   const ls=geometry?.layers||[];
@@ -1477,6 +1506,9 @@ function workerParse(bytes) {
 }
 async function loadBoard(b) {
   const id=++loadId;
+  const selectedNet=boardFocus?.single;
+  boardFocus=null;
+  $("relatedNets").hidden=true;
   worker?.terminate();worker=null;
   geometry=null;visibleBoard=b;
   $("boardMsg").hidden=false;
@@ -1505,21 +1537,37 @@ async function loadBoard(b) {
     $("nets").innerHTML=Array.from(geo.names.values()).sort(collate.compare).map(n=>'<option value="'+escapeHTML(n)+'"></option>').join("");
     $("boardMsg").hidden=true;
     renderLayers();queueDraw();
+    if(highlight) focusNet(highlight,selectedNet);
     syncReviewTargets();
   } catch(e) {
     if(id===loadId) $("boardMsg").textContent="板图读取失败 · "+e.message;
   }
 }
 $("boardSelect").onchange=()=>loadBoard(boards[+$("boardSelect").value]);
-function focusNet(term) {
+function focusNet(term,selectedNet) {
   if(!geometry) return;
-  const filter=matching(geometry,term);
-  const box=filter?bounds(geometry,filter):null;
-  if(filter && !box) {tell("未找到匹配的网络或位号");return}
+  const selection=boardSelection(geometry,term.trim(),selectedNet);
+  const box=selection?bounds(geometry,selection.filter):null;
+  if(selection&&!box) {tell("未找到匹配的网络或位号");return}
+  boardFocus=selection;
+  const picker=$("relatedNets");
+  picker.hidden=!selection?.nets.size;
+  picker.replaceChildren();
+  if(!picker.hidden) {
+    picker.add(new Option("全部关联网络 ("+selection.nets.size+")",""));
+    for(const [net,pins] of [...selection.nets].sort(([a],[b])=>collate.compare(a,b))) {
+      const numbers=pins.size>3?pins.size+" 个焊盘":"焊盘 "+[...pins].join("、");
+      const label=pins.size?" · "+numbers:"";
+      picker.add(new Option(net+label,net));
+    }
+    picker.value=selection.single;
+  }
   $("net").value=highlight=term.trim();
+  if(box&&layer) {layer="";renderLayers()}
   if(box) {autoFit=false;fit(box)}
   queueDraw();
 }
+$("relatedNets").onchange=e=>focusNet(highlight,e.target.value);
 $("locate").onclick=()=>focusNet($("net").value);
 $("net").onkeydown=e=>{if(e.key==="Enter") $("locate").click()};
 $("net").onchange=()=>focusNet($("net").value);
@@ -1535,7 +1583,7 @@ function zoomAt(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2) {
 canvas.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0016),e.offsetX,e.offsetY)};
 $("plus").onclick=()=>zoomAt(1.4);
 $("minus").onclick=()=>zoomAt(1/1.4);
-$("fit").onclick=()=>{$("net").value=highlight="";fitAll()};
+$("fit").onclick=()=>{focusNet("");fitAll()};
 canvas.ondblclick=$("fit").onclick;
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);
@@ -1656,6 +1704,20 @@ function failedCheck(data,key="",depth=0) {
   if(target&&(data.passed===false||data.ok===false)) return prefix+"检查未通过";
   return "";
 }
+// Some score files record the S2 gate at the top level instead of blocked_by.
+function s2Prerequisite(p,r,rows) {
+  if(!/^S2$/i.test(r.id)||r.original!==0) return "";
+  const first=rows.find(row=>/^S1$/i.test(row.id));
+  if(!first||!canAdopt(first)||first.original>=first.limit) return "";
+  const data=p.data||{};
+  const gate=data.S2_gate_open??data.s2_gate_open??data.s2_gate??data.S2_gate;
+  if(gate!=null) return gate===false||gate==="closed"?first.id:"";
+  const rule=(r.rule||"").replace(/\s/g,"");
+  const required=rule.match(/S1满(\d+(?:\.\d+)?)分才/i);
+  const full=required&&Number(required[1])===first.limit;
+  const explicit=/S1(?:须|需|必须|达到|获得)?满分(?:后|才|方|时)|S1(?:未全过|未满分|不满分)[^。；]{0,10}(?:为0|不(?:允许|能|得|予)?(?:计|评)分|不得分|跳过)/i;
+  return full||explicit.test(rule)?first.id:"";
+}
 function reviewPart(p,r,rows) {
   const raw=r.raw||{},e=raw.evidence??raw.stage??p.data?.evidence?.[r.id]??raw;
   const loss=canAdopt(r)?Math.max(0,+(r.limit-r.original).toFixed(6)):null;
@@ -1665,12 +1727,12 @@ function reviewPart(p,r,rows) {
   if(p.mismatch||p.record.custom||p.blank) return {...part,score:"",loss:null};
   const cells=p.breakdown?.[r.id];
   const cell=Array.isArray(cells)?cells.filter(c=>c.max>c.score).sort((a,b)=>(b.max-b.score)-(a.max-a.score))[0]:null;
-  const blocked=e.blocked_by??raw.blocked_by;
+  const blocked=e.blocked_by??raw.blocked_by??s2Prerequisite(p,r,rows);
   if(blocked) {
     part.blocked=String(blocked);
     const previous=rows.find(row=>row.id===part.blocked);
-    const label=previous?briefText(previous.title,28):part.blocked;
-    part.reason="前置项「"+label+"」"+(previous&&canAdopt(previous)&&previous.original<previous.limit?"未满分":"受限")+"，机评跳过本项";
+    const label=briefText(previous?.title,28)||part.blocked;
+    part.reason="前置项「"+label+"」"+(previous&&canAdopt(previous)&&previous.original<previous.limit?"未满分":"受限")+"，本项暂不计分";
     if(e.reason) part.reason+="。"+briefText(e.reason,55);
   } else if(loss>0) {
     const reason=raw.deduction_reason||e.deduction_reason||e.reason||raw.reason||raw.review?.reason||raw.comment||e.message;
@@ -1757,7 +1819,7 @@ function reviewPanel(guide,proposal) {
   const links=guide.parts.map((part,i)=>{
     let status=part.loss===0?"满分":"";
     if(part.loss>0) status="−"+exactPoints(part.loss);
-    if(part.blocked) status="跳过 "+status;
+    if(part.blocked) status="暂不计分";
     return `<button data-jump="${i}" title="转到${escapeHTML(part.name)}"><span class="clip">${escapeHTML(part.name)}</span>
       <b class="${part.loss?"warn":"accent"}">${status}</b></button>`;
   });
@@ -1803,7 +1865,7 @@ function syncReviewTargets(guide) {
     }
     return [...found];
   }
-  const proposal=quickProposal(task,owner);
+  const proposal=quickProposal(task,owner,guide);
   const byPart=guide.parts.map((part,i)=>{
     const entry=proposal?.entries?.[i];
     // In old score sheets labels like D1 mean a group. Use their explicit net bindings.
@@ -1826,7 +1888,7 @@ function syncReviewTargets(guide) {
     for(const name of matches) {
       const btn=document.createElement("button");
       btn.innerHTML=icon("target")+escapeHTML(name);
-      btn.title="定位当前答卷的 "+name;
+      btn.title=geometry.pads.some(pad=>pad.ref===name)?"定位 "+name+" 及关联网络":"定位当前答卷的 "+name;
       btn.onclick=async()=>{
         fold(false);
         if(visibleBoard!==view) {
@@ -1834,7 +1896,7 @@ function syncReviewTargets(guide) {
           await loadBoard(view);
         }
         if(owner!==paper||visibleBoard!==view||!geometry) return;
-        layer="";renderLayers();focusNet(name);
+        focusNet(name);
       };
       area.append(btn);
     }
@@ -1843,65 +1905,71 @@ function syncReviewTargets(guide) {
 function reviewTemplates(guide,part) {
   const choices=[];
   if(!part&&guide.totalIssue) {
-    choices.push(["总分复核","我对整卷计分的判断是","写明触发归零或封顶的具体条件、板上证据，以及是否认可这个处理。"]);
+    choices.push(["总分复核","写明触发归零或封顶的条件、板上证据，以及你是否认可这个处理。"]);
   }
   if(part?.blocked) {
-    choices.push(["前置条件","我对前置项和本项的判断是","核对前置项是否真的未满足，以及本项应否跳过。"]);
+    choices.push(["前置条件","哪项还没通过？请说明它为什么会影响本项计分，以及该先复查哪里。"]);
   }
   if(part?part.loss>0:guide.parts.some(p=>p.loss>0)) {
-    choices.push(["扣分依据","我认为应扣分的依据是","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
+    choices.push(["扣分依据","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
   }
   choices.push(
-    ["完成情况","经复核，","写明检查对象、已完成的部分、尚存问题及给分依据。"],
-    ["调整评分","我建议调整评分，因为","写出机评与板上实际情况的差别、建议分值及依据。"],
-    ["证据不足","还需核实","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
+    ["完成情况","写明检查对象、已完成的部分、尚存问题及给分依据。"],
+    ["调整评分","写出机评与板上实际情况的差别、建议分值及依据。"],
+    ["证据不足","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
   );
   return choices;
 }
-function openReviewTemplate(guide,index) {
+
+function sameReference(text,reference) {
+  const clean=s=>s.normalize("NFKC").replace(/\s+/g,"").replace(/[。.!！?？]+$/,"");
+  return !!reference&&!!text&&clean(text)===clean(reference);
+}
+
+function rejectReference(event,previous,reference) {
+  const field=event.target;
+  if(!reference||event.isComposing) return false;
+  if(!sameReference(event.data,reference)&&!sameReference(field.value,reference)) return false;
+  if(sameReference(previous,reference)) return false;
+  field.value=previous;
+  tell("请用自己的话转述板上发现和给分理由。");
+  return true;
+}
+
+function openReviewTemplate(guide,reference,index) {
   const part=guide.parts[index],owner=paper;
   const target=part?$("sheet").querySelectorAll(".edit textarea")[index]:$("overall");
   const choices=reviewTemplates(guide,part);
-  let context=guide.fact&&!guide.fact.includes("机评")?"机评显示，"+guide.fact:guide.fact;
-  if(part) {
-    context=part.score?"「"+part.name+"」机评 "+part.score+" 分":"";
-    if(part.reason) context+=(context?"，":"")+part.reason;
-    if(context) context+="。";
-  }
+  const context=reference||(part?part.reason:guide.fact);
   const label=part?"分项评语":"整卷评语";
   dialog("选择"+label+"模板",`<div class="stack templates">
     <div class="row wrap"><b>${escapeHTML(owner.name)}</b><small>${escapeHTML(part?.name||"整卷")}</small></div>
-    ${context?`<label class="include"><input type="checkbox" id="includeFacts" checked>带入本卷机评依据</label>`:""}
+    ${context?`<div class="draft"><small>${reference?"评语参考":"机评依据"}</small><p>${escapeHTML(context)}</p></div>`:""}
     <div class="row wrap modes">${choices.map(([name])=>`<button>${name}</button>`).join("")}</div>
     <label for="expertObservation"><strong>你的复核意见</strong></label>
-    <textarea rows="3" id="expertObservation"></textarea>
-    <div class="draft"><small>评语预览</small><p id="draftText"></p></div>
-    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"写入后可继续编辑，分数由你填写。"}</small>
-      <button id="cancelDraft">取消</button><button id="applyDraft" class="primary">${target.value?"追加到":"写入"}${label}</button></div>
+    <p id="writingPrompt"></p>
+    <textarea rows="3" id="expertObservation" placeholder="用自己的话写下判断和依据"></textarea>
+    <small class="warn" id="rewriteHint" hidden>请用自己的话转述后再写入。</small>
+    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"仅写入你填写的复核意见。"}</small>
+      <button id="cancelDraft">取消</button><button id="applyDraft" class="primary" disabled>${target.value?"追加到":"写入"}${label}</button></div>
   </div>`,"templateDialog");
-  const input=$("expertObservation"),include=$("includeFacts"),apply=$("applyDraft");
+  const input=$("expertObservation"),apply=$("applyDraft");
   const buttons=$("content").querySelectorAll(".modes button");
-  let choice=0;
-  function preview() {
-    const text=input.value.trim();
-    const lead=choices[choice][1];
-    const sentence=text&&!/[。！？；.!?]$/.test(text)?text+"。":text;
-    $("draftText").textContent=(include?.checked?context:"")+lead+(sentence||"…");
-    apply.disabled=!text;
-  }
   buttons.forEach((button,i)=>button.onclick=()=>{
-    choice=i;
     buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
-    input.placeholder=choices[i][2];
-    preview();
+    $("writingPrompt").textContent=choices[i][1];
   });
   buttons[0].click();
-  input.oninput=preview;
-  if(include) include.onchange=preview;
+  input.oninput=()=>{
+    const copied=sameReference(input.value,context);
+    $("rewriteHint").hidden=!copied;
+    apply.disabled=copied||!input.value.trim();
+  };
   $("cancelDraft").onclick=closeDialog;
   apply.onclick=()=>{
-    if(!input.value.trim()||owner!==paper||!target.isConnected) return;
-    target.value+=(target.value?"\n":"")+$("draftText").textContent;
+    const text=input.value.trim();
+    if(!text||sameReference(text,context)||owner!==paper||!target.isConnected) return;
+    target.value+=(target.value?"\n":"")+text;
     target.dispatchEvent(new Event("input",{bubbles:true}));
     closeDialog();
     target.focus();
@@ -1909,16 +1977,16 @@ function openReviewTemplate(guide,index) {
     target.scrollIntoView({block:"nearest"});
   };
 }
-function bindReviewGuide(guide) {
+function bindReviewGuide(guide,proposal) {
   const articles=$("sheet").querySelectorAll(".item");
   $("sheet").querySelectorAll("[data-jump]").forEach(button=>button.onclick=()=>{
     const article=articles[+button.dataset.jump];
     article.scrollIntoView({block:"start"});
     article.querySelector(".score").focus({preventScroll:true});
   });
-  $("sheet").querySelectorAll(".wholeTemplate").forEach(button=>button.onclick=()=>openReviewTemplate(guide));
+  $("sheet").querySelectorAll(".wholeTemplate").forEach(button=>button.onclick=()=>openReviewTemplate(guide,proposal?.overall));
   articles.forEach((article,i)=>{
-    article.querySelector(".partTemplate").onclick=()=>openReviewTemplate(guide,i);
+    article.querySelector(".partTemplate").onclick=()=>openReviewTemplate(guide,proposal?.entries?.[i].note,i);
   });
   syncReviewTargets(guide);
 }
@@ -1949,7 +2017,7 @@ function integerEntries(rows,entries,target) {
   return rounded;
 }
 
-function quickProposal(t,p) {
+function quickProposal(t,p,guide) {
   const card=matchedAdvice(t,p);
   if(!card) return null;
   const rows=rules(p),max=sum(rows.map(r=>r.limit));
@@ -1977,6 +2045,15 @@ function quickProposal(t,p) {
     target=target>subtotal?Math.floor(subtotal):Math.ceil(subtotal);
   }
   const rounded=integerEntries(rows,entries,target);
+  const second=rows.findIndex(row=>/^S2$/i.test(row.id));
+  if(second>=0&&rounded[second].score===0) {
+    const part=(guide||reviewGuide(p)).parts[second];
+    const first=rows.findIndex(row=>/^S1$/i.test(row.id));
+    if(first>=0&&part.blocked===rows[first].id&&!/S1\b/i.test(rounded[second].note)) {
+      const cause=rows[first].original<rows[first].limit?"S1 未满分":"S1 的前置检查未通过";
+      rounded[second].note=cause+"，S2 暂不计分。"+rounded[first].note;
+    }
+  }
   const points=sum(rounded.map(item=>item.score));
   const total=adjusted?Math.min(points,Math.floor(card.total)):points;
   const allowed=originalAllowed&&inRange(total);
@@ -1997,77 +2074,67 @@ function adviceHeader(proposal,guide) {
   return `<div class="adviceSummary">
     <div class="row wrap"><b>${heading} ${fmt(proposal.total)}</b>
       <span class="${proposal.allowed?"muted":"warn"}">${escapeHTML(proposal.status)}</span>
-      <span class="grow"></span><button class="primary" data-accept="all"></button></div>
-    <p>${escapeHTML(proposal.overall)}</p>
+      ${proposal.allowed?'<span class="grow"></span><button class="primary" data-accept="all">一键采用评分</button>':""}</div>
+    <p>${escapeHTML(guide.summary)}</p>
     ${proposal.override?`<p class="warn">${escapeHTML(proposal.override)}</p>`:""}
-    <details><summary>核查依据与机评明细</summary>
-      <p>${escapeHTML(proposal.evidence)}</p><p>${escapeHTML(guide.summary)}</p></details>
+    <details><summary>快审核查依据</summary><p>${escapeHTML(proposal.evidence)}</p></details>
+    <small>分项评语和终评仅供参考，请核对板图后用自己的话填写。</small>
     </div>`;
 }
 
 function adviceLine(proposal,i) {
   if(!proposal?.entries) return "";
   const final=i==="final";
-  const item=final?{note:proposal.overall,score:proposal.total}:proposal.entries[i];
-  const label=final?"建议终评":"建议评语";
-  return `<div class="adviceLine">
-    <div class="row wrap"><b>${label}</b>
-      ${proposal.allowed?`<span>建议 ${fmt(item.score)} 分</span>`:""}
-      <span class="grow"></span><button class="link" data-accept="${i}"></button></div>
-    <p>${escapeHTML(item.note)}</p></div>`;
+  const note=final?proposal.overall:proposal.entries[i].note;
+  return `<div class="adviceLine"><b>${final?"终评参考":"评语参考"}</b><p>${escapeHTML(note)}</p></div>`;
 }
 
-// Produce a plan from the latest fields on every click. Never overwrite an expert edit.
+function scoreSuggestion(proposal,i) {
+  if(!proposal?.allowed) return "";
+  const text="建议 "+fmt(proposal.entries[i].score)+" 分";
+  if(proposal.adjusted) return '<span class="muted">'+text+'（整卷采用）</span>';
+  return `<button class="link" data-accept="${i}">采用${text}</button>`;
+}
+
+// Recheck score conflicts on each click. The plan only addresses numeric fields.
 function advicePlan(p,proposal,scope) {
-  const edits=[];
-  const record=p.record;
-  const all=scope==="all",final=scope==="final";
-  const conflict=record.items.some((item,i)=>item.value!==""&&num(item.value)!==proposal.entries[i].score);
-  const canScore=proposal.allowed&&!conflict&&
-    (record.adjusted===""||num(record.adjusted)===proposal.total);
-  const add=(object,key,value)=>edits.push({object,key,value});
-  if(!final) {
-    proposal.entries.forEach((entry,i)=>{
-      if(!all&&i!==Number(scope)) return;
-      const item=record.items[i];
-      if(canScore&&item.value===""&&(!proposal.adjusted||all)) add(item,"value",String(entry.score));
-      if(!item.note.trim()) add(item,"note",entry.note);
-    });
-  }
-  if((all||final)&&!record.overall.trim()) add(record,"overall",proposal.overall);
-  if(all&&canScore&&proposal.adjusted&&record.adjusted==="") add(record,"adjusted",String(proposal.total));
-  const scores=edits.some(e=>e.key==="value"||e.key==="adjusted");
-  return {edits,scores,conflict:proposal.allowed&&!canScore};
+  const record=p.record,all=scope==="all";
+  const conflict=record.items.some((item,i)=>item.value!==""&&num(item.value)!==proposal.entries[i].score)||
+    (record.adjusted!==""&&num(record.adjusted)!==proposal.total);
+  const indices=[];
+  if(!proposal.allowed||conflict||(!all&&proposal.adjusted)) return {indices,conflict};
+  record.items.forEach((item,i)=>{
+    if(item.value===""&&(all||String(i)===scope)) indices.push(i);
+  });
+  const adjust=all&&proposal.adjusted&&record.adjusted==="";
+  return {indices,adjust,conflict};
 }
 
 function bindAdvice(proposal) {
-  if(!proposal?.entries) return;
+  if(!proposal?.allowed) return;
   const owner=paper,buttons=$("sheet").querySelectorAll("[data-accept]");
+  const fields=$("sheet").querySelectorAll(".score");
   function refresh() {
     for(const button of buttons) {
-      const scope=button.dataset.accept;
-      const plan=advicePlan(owner,proposal,scope);
-      button.disabled=!plan.edits.length;
-      button.title=plan.conflict?"已填分数与建议不同，仅补空白评语":"保留已填内容，仅补空白项";
-      if(!plan.edits.length) button.textContent="已填写";
-      else if(scope==="all") button.textContent=plan.scores?"一键采用整卷建议":"补齐空白评语";
-      else if(scope==="final") button.textContent="采用终评";
-      else button.textContent=plan.scores?"采用本项建议":"采用评语";
+      const plan=advicePlan(owner,proposal,button.dataset.accept);
+      button.disabled=!plan.indices.length&&!plan.adjust;
+      button.title=plan.conflict?"已有评分与建议不同，请手动复核":button.disabled?"分数已填写":"仅填写空白分数";
     }
   }
   for(const button of buttons) {
     button.onclick=()=>{
       if(owner!==paper||!button.isConnected) return;
-      const {edits,scores}=advicePlan(owner,proposal,button.dataset.accept);
-      if(!edits.length) return;
-      for(const {object,key,value} of edits) object[key]=value;
-      if(scores) delete owner.record.history;
+      const {indices,adjust}=advicePlan(owner,proposal,button.dataset.accept);
+      if(!indices.length&&!adjust) return;
+      for(const i of indices) {
+        fields[i].value=owner.record.items[i].value=String(proposal.entries[i].score);
+      }
+      if(adjust) $("adjusted").value=owner.record.adjusted=String(proposal.total);
+      delete owner.record.history;
       owner.record.assisted=true;
-      const prev=$("scroll").scrollTop;
-      save(owner);
-      paintSheet();
-      $("scroll").scrollTop=prev;
-      tell(scores?"建议已填入空白项，可继续修改。":"已补充空白评语。");
+      storeChange();
+      refresh();
+      tell("已填入建议分。请用自己的话填写评语。");
     };
   }
   $("sheet").oninput=refresh;
@@ -2182,7 +2249,7 @@ function paintSheet() {
   if(tab==="measure") return evidence();
   const rows=rules(paper),s=stats(paper);
   const guide=reviewGuide(paper);
-  const proposal=quickProposal(task,paper);
+  const proposal=quickProposal(task,paper,guide);
   const warnings=[];
   if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
@@ -2206,10 +2273,13 @@ function paintSheet() {
           ${adviceLine(proposal,i)}
           ${r.raw||r.method?'<details><summary>给分明细与测量依据</summary><div class="detail"></div></details>':""}
         </div>
-        <div class="row">
-          <button class="adopt link" ${canAdopt(r)?"":"disabled"} title="采用该项${machineLabel()}">${machineLabel()} ${fmt(r.original)}</button>
-          <input type="number" step="any" min="0" max="${r.limit}" class="score" value="${escapeHTML(item.value)}" placeholder="打分" aria-label="${escapeHTML(r.title)} 人工分">
-          <span class="muted" title="满分 ${r.limit}">/ ${fmt(r.limit)}</span>
+        <div class="scoreFields">
+          <div class="row">
+            <button class="adopt link" ${canAdopt(r)?"":"disabled"} title="采用该项${machineLabel()}">${machineLabel()} ${fmt(r.original)}</button>
+            <input type="number" step="any" min="0" max="${r.limit}" class="score" value="${escapeHTML(item.value)}" placeholder="打分" aria-label="${escapeHTML(r.title)} 人工分">
+            <span class="muted" title="满分 ${r.limit}">/ ${fmt(r.limit)}</span>
+          </div>
+          ${scoreSuggestion(proposal,i)}
         </div>
       </div>
       <div class="edit">
@@ -2247,7 +2317,8 @@ function paintSheet() {
       }
     };
     el.querySelector(".adopt").onclick=()=>{input.value=String(r.original);input.dispatchEvent(new Event("input",{bubbles:true}))};
-    note.oninput=()=>{
+    note.oninput=e=>{
+      if(rejectReference(e,item.note,proposal?.entries?.[i].note)) return;
       item.note=note.value;
       note.rows=item.note?2:1;
       save();
@@ -2273,7 +2344,7 @@ function paintSheet() {
       ctx.scale(ratio,ratio);
       ctx.fillStyle="white";ctx.font='bold 14px "Microsoft YaHei UI",sans-serif';
       const label=taskLabel(task)+" · 评分 "+paper.name+"   |   看板 "+visibleBoard.label;
-      const info=(layer||"全部铜层")+"   ·   "+(highlight?"高亮 "+highlight+"   ·   ":"")+last(visibleBoard.file.path);
+      const info=(layer||"全部铜层")+"   ·   "+(boardFocus?"高亮 "+boardFocus.label+"   ·   ":"")+last(visibleBoard.file.path);
       ctx.fillText(label,14,20,canvas.clientWidth-28);
       ctx.font='12px "Microsoft YaHei UI",sans-serif';ctx.fillStyle="#b9cfdf";ctx.fillText(info,14,39,canvas.clientWidth-28);
       item.photos.push({src:image.toDataURL("image/png"),caption:"",source:label+" · "+info});
@@ -2300,10 +2371,15 @@ function paintSheet() {
       $("photos").click();
     };
   });
-  bindReviewGuide(guide);
+  bindReviewGuide(guide,proposal);
   bindAdvice(proposal);
   checkReviewRepeat();
-  $("overall").oninput=e=>{paper.record.overall=e.target.value;checkReviewRepeat();save()};
+  $("overall").oninput=e=>{
+    if(rejectReference(e,paper.record.overall,proposal?.overall)) return;
+    paper.record.overall=e.target.value;
+    checkReviewRepeat();
+    save();
+  };
   $("adjusted").oninput=e=>{paper.record.adjusted=e.target.value;delete paper.record.history;storeChange()};
   $("next").onclick=()=>{
     const papers=activePapers(),i=papers.indexOf(paper);

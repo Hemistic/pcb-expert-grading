@@ -108,7 +108,7 @@ function paintSheet() {
   if(tab==="measure") return evidence();
   const rows=rules(paper),s=stats(paper);
   const guide=reviewGuide(paper);
-  const proposal=quickProposal(task,paper);
+  const proposal=quickProposal(task,paper,guide);
   const warnings=[];
   if(task.session) warnings.push("内部阅卷 · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
@@ -132,10 +132,13 @@ function paintSheet() {
           ${adviceLine(proposal,i)}
           ${r.raw||r.method?'<details><summary>给分明细与测量依据</summary><div class="detail"></div></details>':""}
         </div>
-        <div class="row">
-          <button class="adopt link" ${canAdopt(r)?"":"disabled"} title="采用该项${machineLabel()}">${machineLabel()} ${fmt(r.original)}</button>
-          <input type="number" step="any" min="0" max="${r.limit}" class="score" value="${escapeHTML(item.value)}" placeholder="打分" aria-label="${escapeHTML(r.title)} 人工分">
-          <span class="muted" title="满分 ${r.limit}">/ ${fmt(r.limit)}</span>
+        <div class="scoreFields">
+          <div class="row">
+            <button class="adopt link" ${canAdopt(r)?"":"disabled"} title="采用该项${machineLabel()}">${machineLabel()} ${fmt(r.original)}</button>
+            <input type="number" step="any" min="0" max="${r.limit}" class="score" value="${escapeHTML(item.value)}" placeholder="打分" aria-label="${escapeHTML(r.title)} 人工分">
+            <span class="muted" title="满分 ${r.limit}">/ ${fmt(r.limit)}</span>
+          </div>
+          ${scoreSuggestion(proposal,i)}
         </div>
       </div>
       <div class="edit">
@@ -173,7 +176,8 @@ function paintSheet() {
       }
     };
     el.querySelector(".adopt").onclick=()=>{input.value=String(r.original);input.dispatchEvent(new Event("input",{bubbles:true}))};
-    note.oninput=()=>{
+    note.oninput=e=>{
+      if(rejectReference(e,item.note,proposal?.entries?.[i].note)) return;
       item.note=note.value;
       note.rows=item.note?2:1;
       save();
@@ -199,7 +203,7 @@ function paintSheet() {
       ctx.scale(ratio,ratio);
       ctx.fillStyle="white";ctx.font='bold 14px "Microsoft YaHei UI",sans-serif';
       const label=taskLabel(task)+" · 评分 "+paper.name+"   |   看板 "+visibleBoard.label;
-      const info=(layer||"全部铜层")+"   ·   "+(highlight?"高亮 "+highlight+"   ·   ":"")+last(visibleBoard.file.path);
+      const info=(layer||"全部铜层")+"   ·   "+(boardFocus?"高亮 "+boardFocus.label+"   ·   ":"")+last(visibleBoard.file.path);
       ctx.fillText(label,14,20,canvas.clientWidth-28);
       ctx.font='12px "Microsoft YaHei UI",sans-serif';ctx.fillStyle="#b9cfdf";ctx.fillText(info,14,39,canvas.clientWidth-28);
       item.photos.push({src:image.toDataURL("image/png"),caption:"",source:label+" · "+info});
@@ -226,10 +230,15 @@ function paintSheet() {
       $("photos").click();
     };
   });
-  bindReviewGuide(guide);
+  bindReviewGuide(guide,proposal);
   bindAdvice(proposal);
   checkReviewRepeat();
-  $("overall").oninput=e=>{paper.record.overall=e.target.value;checkReviewRepeat();save()};
+  $("overall").oninput=e=>{
+    if(rejectReference(e,paper.record.overall,proposal?.overall)) return;
+    paper.record.overall=e.target.value;
+    checkReviewRepeat();
+    save();
+  };
   $("adjusted").oninput=e=>{paper.record.adjusted=e.target.value;delete paper.record.history;storeChange()};
   $("next").onclick=()=>{
     const papers=activePapers(),i=papers.indexOf(paper);

@@ -10,7 +10,7 @@ function parseBoard(bytes) {
   const point=(o,k)=>{const v=field(o,k);return v?[+v[1],+v[2]]:null};
   function net(o) {
     const n=field(o,"net");
-    return n ? n[2]??nets.get(n[1])??n[1] : "";
+    return n ? n[2]??nets.get(n[1])??(n[1]==="0"?"":n[1]) : "";
   }
   function readEdge(o,transform=p=>p) {
     if(value(o,"layer")!=="Edge.Cuts") return;
@@ -233,7 +233,7 @@ async function parseCached(file,id) {
 
 const palette=["#fb736b","#f3c153","#9b89fb","#49d4a6","#f08dc0","#7ed4ea","#f59740","#83a1df"];
 const color=(l,b=geometry)=>l==="B.Cu"?"#54afff":l==="F.Cu"?palette[0]:palette[(b.layers.indexOf(l)-1)%(palette.length-1)+1]||"#9bc5cd";
-let geometry,visibleBoard,worker,loadId=0,animation=0;
+let geometry,visibleBoard,boardFocus,worker,loadId=0,animation=0;
 let viewX=0,viewY=0,scale=1,autoFit=true,showZones=true,showRefs=false,highlight="",layer="";
 const cache=new Map();
 const canvas=$("pcb");
@@ -273,16 +273,34 @@ function queueDraw() {
   if(animation) return;
   animation=requestAnimationFrame(()=>{animation=0;renderBoard()});
 }
-function matching(b,query) {
+function boardSelection(b,query,requestedNet) {
   const term=query.trim().toUpperCase();
   if(!term) return null;
   const exact=b.names.has(term);
-  return obj=>{
-    const ref=obj.ref?.toUpperCase(),net=obj.net?.toUpperCase();
-    return exact ? ref===term||net===term : !!(net?.includes(term)||ref?.includes(term));
+  const device=b.pads.find(p=>p.ref?.toUpperCase()===term)?.ref;
+  const nets=new Map();
+  // Only collect nets on the selected footprint. A remote pad never adds its other nets.
+  if(device) for(const pad of b.pads) {
+    if(pad.ref!==device||!pad.net) continue;
+    if(!nets.has(pad.net)) nets.set(pad.net,new Set());
+    if(pad.no) nets.get(pad.net).add(pad.no);
+  }
+  const single=nets.has(requestedNet)?requestedNet:"";
+  const matches=name=>exact?name?.toUpperCase()===term:!!name?.toUpperCase().includes(term);
+  const netMatches=net=>device?(single?net===single:nets.has(net)):matches(net);
+  const endpoints=new Set();
+  for(const pad of b.pads) if(pad.ref&&netMatches(pad.net)) endpoints.add(pad.ref);
+  const filter=obj=>{
+    if(netMatches(obj.net)) return true;
+    if(!obj.ref) return false;
+    if(!obj.layers&&endpoints.size<=10&&endpoints.has(obj.ref)) return true;
+    return matches(obj.ref)&&(!single||!obj.layers);
   };
+  const tracks=b.tracks.filter(filter).length;
+  const label=[query,single||(device?nets.size+" 个关联网络":""),tracks?tracks+" 段走线":"未见走线"].filter(Boolean).join(" · ");
+  return {filter,device,nets,single,label};
 }
-function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
+function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels,device) {
   ctx.fillStyle="#0d1b29";ctx.fillRect(0,0,w,h);
   const grid=10**Math.ceil(Math.log10(12/zoom))*zoom;
   ctx.fillStyle="#24384a";
@@ -313,7 +331,8 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
       for(let i=0;i<z.xy.length;i+=2) z.path.lineTo(z.xy[i],z.xy[i+1]);
       z.path.closePath();
     }
-    ctx.globalAlpha=filter?filter(z)?.50:.018:diff?(choice?.21:.065):choice?.48:.15;
+    if(filter) ctx.globalAlpha=filter(z)?(device ? .14 : .50):.018;
+    else ctx.globalAlpha=diff?(choice?.21:.065):choice?.48:.15;
     ctx.strokeStyle=ctx.fillStyle=color(l,b);
     if(z.filled) ctx.fill(z.path,"evenodd");
     else {ctx.lineWidth=1/zoom;ctx.stroke(z.path)}
@@ -345,6 +364,11 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
         ctx.restore();
       }
       ctx.fill();
+      if(device&&pass&&p.ref===device) {
+        ctx.strokeStyle="#81ffe4";
+        ctx.lineWidth=1.5/zoom;
+        ctx.stroke();
+      }
       if(p.hole) {ctx.fillStyle="#0d1b29";ctx.beginPath();ctx.arc(p.x,p.y,p.hole/2,0,Math.PI*2);ctx.fill()}
       if(p.no && p.w*zoom>21 && p.h*zoom>15 && pass && !p.hole) {
         ctx.font=`${Math.min(11/zoom,p.w/(p.no.length*.8))}px monospace`;
@@ -358,7 +382,7 @@ function renderGeometry(ctx,b,w,h,x,y,zoom,choice,filter,showFill,labels) {
     if(!inView(r.x,r.y,1)||!r.ref||(filter&&!filter(r))||(choice && r.layer!==choice)) continue;
     ctx.font=`bold ${12/zoom}px monospace`;ctx.textAlign="center";ctx.textBaseline="middle";
     ctx.strokeStyle="#0b1828";ctx.lineWidth=3/zoom;ctx.strokeText(r.ref,r.x,r.y);
-    ctx.fillStyle="#fff";ctx.fillText(r.ref,r.x,r.y);
+    ctx.fillStyle=r.ref===device?"#81ffe4":"#fff";ctx.fillText(r.ref,r.x,r.y);
   }
   ctx.restore();
 }
@@ -384,10 +408,10 @@ function renderBoard() {
   if(!geometry||!w||!h||$("board").classList.contains("fold")) return;
   if(autoFit) fit(geometry.rect);
   const ctx=contextFor(canvas,w,h);
-  renderGeometry(ctx,geometry,w,h,viewX,viewY,scale,layer,matching(geometry,highlight),showZones,showRefs);
+  renderGeometry(ctx,geometry,w,h,viewX,viewY,scale,layer,boardFocus?.filter,showZones,showRefs,boardFocus?.device);
   drawScale(ctx,w,h);
   const description=comparisonLabel(geometry,layer,showZones);
-  $("viewInfo").textContent=[visibleBoard.label,highlight,layer||"全部铜层",description||geometry.tracks.length+" 段走线"].filter(Boolean).join("　");
+  $("viewInfo").textContent=[boardFocus?.label,visibleBoard.label,layer||"全部铜层",description||(!boardFocus&&geometry.tracks.length+" 段走线")].filter(Boolean).join("　");
 }
 function renderLayers() {
   const ls=geometry?.layers||[];
@@ -424,6 +448,9 @@ function workerParse(bytes) {
 }
 async function loadBoard(b) {
   const id=++loadId;
+  const selectedNet=boardFocus?.single;
+  boardFocus=null;
+  $("relatedNets").hidden=true;
   worker?.terminate();worker=null;
   geometry=null;visibleBoard=b;
   $("boardMsg").hidden=false;
@@ -452,21 +479,37 @@ async function loadBoard(b) {
     $("nets").innerHTML=Array.from(geo.names.values()).sort(collate.compare).map(n=>'<option value="'+escapeHTML(n)+'"></option>').join("");
     $("boardMsg").hidden=true;
     renderLayers();queueDraw();
+    if(highlight) focusNet(highlight,selectedNet);
     syncReviewTargets();
   } catch(e) {
     if(id===loadId) $("boardMsg").textContent="板图读取失败 · "+e.message;
   }
 }
 $("boardSelect").onchange=()=>loadBoard(boards[+$("boardSelect").value]);
-function focusNet(term) {
+function focusNet(term,selectedNet) {
   if(!geometry) return;
-  const filter=matching(geometry,term);
-  const box=filter?bounds(geometry,filter):null;
-  if(filter && !box) {tell("未找到匹配的网络或位号");return}
+  const selection=boardSelection(geometry,term.trim(),selectedNet);
+  const box=selection?bounds(geometry,selection.filter):null;
+  if(selection&&!box) {tell("未找到匹配的网络或位号");return}
+  boardFocus=selection;
+  const picker=$("relatedNets");
+  picker.hidden=!selection?.nets.size;
+  picker.replaceChildren();
+  if(!picker.hidden) {
+    picker.add(new Option("全部关联网络 ("+selection.nets.size+")",""));
+    for(const [net,pins] of [...selection.nets].sort(([a],[b])=>collate.compare(a,b))) {
+      const numbers=pins.size>3?pins.size+" 个焊盘":"焊盘 "+[...pins].join("、");
+      const label=pins.size?" · "+numbers:"";
+      picker.add(new Option(net+label,net));
+    }
+    picker.value=selection.single;
+  }
   $("net").value=highlight=term.trim();
+  if(box&&layer) {layer="";renderLayers()}
   if(box) {autoFit=false;fit(box)}
   queueDraw();
 }
+$("relatedNets").onchange=e=>focusNet(highlight,e.target.value);
 $("locate").onclick=()=>focusNet($("net").value);
 $("net").onkeydown=e=>{if(e.key==="Enter") $("locate").click()};
 $("net").onchange=()=>focusNet($("net").value);
@@ -482,7 +525,7 @@ function zoomAt(factor,x=canvas.clientWidth/2,y=canvas.clientHeight/2) {
 canvas.onwheel=e=>{e.preventDefault();zoomAt(Math.exp(-e.deltaY*.0016),e.offsetX,e.offsetY)};
 $("plus").onclick=()=>zoomAt(1.4);
 $("minus").onclick=()=>zoomAt(1/1.4);
-$("fit").onclick=()=>{$("net").value=highlight="";fitAll()};
+$("fit").onclick=()=>{focusNet("");fitAll()};
 canvas.ondblclick=$("fit").onclick;
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);

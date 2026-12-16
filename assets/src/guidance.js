@@ -84,6 +84,20 @@ function failedCheck(data,key="",depth=0) {
   if(target&&(data.passed===false||data.ok===false)) return prefix+"检查未通过";
   return "";
 }
+// Some score files record the S2 gate at the top level instead of blocked_by.
+function s2Prerequisite(p,r,rows) {
+  if(!/^S2$/i.test(r.id)||r.original!==0) return "";
+  const first=rows.find(row=>/^S1$/i.test(row.id));
+  if(!first||!canAdopt(first)||first.original>=first.limit) return "";
+  const data=p.data||{};
+  const gate=data.S2_gate_open??data.s2_gate_open??data.s2_gate??data.S2_gate;
+  if(gate!=null) return gate===false||gate==="closed"?first.id:"";
+  const rule=(r.rule||"").replace(/\s/g,"");
+  const required=rule.match(/S1满(\d+(?:\.\d+)?)分才/i);
+  const full=required&&Number(required[1])===first.limit;
+  const explicit=/S1(?:须|需|必须|达到|获得)?满分(?:后|才|方|时)|S1(?:未全过|未满分|不满分)[^。；]{0,10}(?:为0|不(?:允许|能|得|予)?(?:计|评)分|不得分|跳过)/i;
+  return full||explicit.test(rule)?first.id:"";
+}
 function reviewPart(p,r,rows) {
   const raw=r.raw||{},e=raw.evidence??raw.stage??p.data?.evidence?.[r.id]??raw;
   const loss=canAdopt(r)?Math.max(0,+(r.limit-r.original).toFixed(6)):null;
@@ -93,12 +107,12 @@ function reviewPart(p,r,rows) {
   if(p.mismatch||p.record.custom||p.blank) return {...part,score:"",loss:null};
   const cells=p.breakdown?.[r.id];
   const cell=Array.isArray(cells)?cells.filter(c=>c.max>c.score).sort((a,b)=>(b.max-b.score)-(a.max-a.score))[0]:null;
-  const blocked=e.blocked_by??raw.blocked_by;
+  const blocked=e.blocked_by??raw.blocked_by??s2Prerequisite(p,r,rows);
   if(blocked) {
     part.blocked=String(blocked);
     const previous=rows.find(row=>row.id===part.blocked);
-    const label=previous?briefText(previous.title,28):part.blocked;
-    part.reason="前置项「"+label+"」"+(previous&&canAdopt(previous)&&previous.original<previous.limit?"未满分":"受限")+"，机评跳过本项";
+    const label=briefText(previous?.title,28)||part.blocked;
+    part.reason="前置项「"+label+"」"+(previous&&canAdopt(previous)&&previous.original<previous.limit?"未满分":"受限")+"，本项暂不计分";
     if(e.reason) part.reason+="。"+briefText(e.reason,55);
   } else if(loss>0) {
     const reason=raw.deduction_reason||e.deduction_reason||e.reason||raw.reason||raw.review?.reason||raw.comment||e.message;
@@ -185,7 +199,7 @@ function reviewPanel(guide,proposal) {
   const links=guide.parts.map((part,i)=>{
     let status=part.loss===0?"满分":"";
     if(part.loss>0) status="−"+exactPoints(part.loss);
-    if(part.blocked) status="跳过 "+status;
+    if(part.blocked) status="暂不计分";
     return `<button data-jump="${i}" title="转到${escapeHTML(part.name)}"><span class="clip">${escapeHTML(part.name)}</span>
       <b class="${part.loss?"warn":"accent"}">${status}</b></button>`;
   });
@@ -231,7 +245,7 @@ function syncReviewTargets(guide) {
     }
     return [...found];
   }
-  const proposal=quickProposal(task,owner);
+  const proposal=quickProposal(task,owner,guide);
   const byPart=guide.parts.map((part,i)=>{
     const entry=proposal?.entries?.[i];
     // In old score sheets labels like D1 mean a group. Use their explicit net bindings.
@@ -254,7 +268,7 @@ function syncReviewTargets(guide) {
     for(const name of matches) {
       const btn=document.createElement("button");
       btn.innerHTML=icon("target")+escapeHTML(name);
-      btn.title="定位当前答卷的 "+name;
+      btn.title=geometry.pads.some(pad=>pad.ref===name)?"定位 "+name+" 及关联网络":"定位当前答卷的 "+name;
       btn.onclick=async()=>{
         fold(false);
         if(visibleBoard!==view) {
@@ -262,7 +276,7 @@ function syncReviewTargets(guide) {
           await loadBoard(view);
         }
         if(owner!==paper||visibleBoard!==view||!geometry) return;
-        layer="";renderLayers();focusNet(name);
+        focusNet(name);
       };
       area.append(btn);
     }
@@ -271,65 +285,71 @@ function syncReviewTargets(guide) {
 function reviewTemplates(guide,part) {
   const choices=[];
   if(!part&&guide.totalIssue) {
-    choices.push(["总分复核","我对整卷计分的判断是","写明触发归零或封顶的具体条件、板上证据，以及是否认可这个处理。"]);
+    choices.push(["总分复核","写明触发归零或封顶的条件、板上证据，以及你是否认可这个处理。"]);
   }
   if(part?.blocked) {
-    choices.push(["前置条件","我对前置项和本项的判断是","核对前置项是否真的未满足，以及本项应否跳过。"]);
+    choices.push(["前置条件","哪项还没通过？请说明它为什么会影响本项计分，以及该先复查哪里。"]);
   }
   if(part?part.loss>0:guide.parts.some(p=>p.loss>0)) {
-    choices.push(["扣分依据","我认为应扣分的依据是","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
+    choices.push(["扣分依据","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
   }
   choices.push(
-    ["完成情况","经复核，","写明检查对象、已完成的部分、尚存问题及给分依据。"],
-    ["调整评分","我建议调整评分，因为","写出机评与板上实际情况的差别、建议分值及依据。"],
-    ["证据不足","还需核实","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
+    ["完成情况","写明检查对象、已完成的部分、尚存问题及给分依据。"],
+    ["调整评分","写出机评与板上实际情况的差别、建议分值及依据。"],
+    ["证据不足","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
   );
   return choices;
 }
-function openReviewTemplate(guide,index) {
+
+function sameReference(text,reference) {
+  const clean=s=>s.normalize("NFKC").replace(/\s+/g,"").replace(/[。.!！?？]+$/,"");
+  return !!reference&&!!text&&clean(text)===clean(reference);
+}
+
+function rejectReference(event,previous,reference) {
+  const field=event.target;
+  if(!reference||event.isComposing) return false;
+  if(!sameReference(event.data,reference)&&!sameReference(field.value,reference)) return false;
+  if(sameReference(previous,reference)) return false;
+  field.value=previous;
+  tell("请用自己的话转述板上发现和给分理由。");
+  return true;
+}
+
+function openReviewTemplate(guide,reference,index) {
   const part=guide.parts[index],owner=paper;
   const target=part?$("sheet").querySelectorAll(".edit textarea")[index]:$("overall");
   const choices=reviewTemplates(guide,part);
-  let context=guide.fact&&!guide.fact.includes("机评")?"机评显示，"+guide.fact:guide.fact;
-  if(part) {
-    context=part.score?"「"+part.name+"」机评 "+part.score+" 分":"";
-    if(part.reason) context+=(context?"，":"")+part.reason;
-    if(context) context+="。";
-  }
+  const context=reference||(part?part.reason:guide.fact);
   const label=part?"分项评语":"整卷评语";
   dialog("选择"+label+"模板",`<div class="stack templates">
     <div class="row wrap"><b>${escapeHTML(owner.name)}</b><small>${escapeHTML(part?.name||"整卷")}</small></div>
-    ${context?`<label class="include"><input type="checkbox" id="includeFacts" checked>带入本卷机评依据</label>`:""}
+    ${context?`<div class="draft"><small>${reference?"评语参考":"机评依据"}</small><p>${escapeHTML(context)}</p></div>`:""}
     <div class="row wrap modes">${choices.map(([name])=>`<button>${name}</button>`).join("")}</div>
     <label for="expertObservation"><strong>你的复核意见</strong></label>
-    <textarea rows="3" id="expertObservation"></textarea>
-    <div class="draft"><small>评语预览</small><p id="draftText"></p></div>
-    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"写入后可继续编辑，分数由你填写。"}</small>
-      <button id="cancelDraft">取消</button><button id="applyDraft" class="primary">${target.value?"追加到":"写入"}${label}</button></div>
+    <p id="writingPrompt"></p>
+    <textarea rows="3" id="expertObservation" placeholder="用自己的话写下判断和依据"></textarea>
+    <small class="warn" id="rewriteHint" hidden>请用自己的话转述后再写入。</small>
+    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"仅写入你填写的复核意见。"}</small>
+      <button id="cancelDraft">取消</button><button id="applyDraft" class="primary" disabled>${target.value?"追加到":"写入"}${label}</button></div>
   </div>`,"templateDialog");
-  const input=$("expertObservation"),include=$("includeFacts"),apply=$("applyDraft");
+  const input=$("expertObservation"),apply=$("applyDraft");
   const buttons=$("content").querySelectorAll(".modes button");
-  let choice=0;
-  function preview() {
-    const text=input.value.trim();
-    const lead=choices[choice][1];
-    const sentence=text&&!/[。！？；.!?]$/.test(text)?text+"。":text;
-    $("draftText").textContent=(include?.checked?context:"")+lead+(sentence||"…");
-    apply.disabled=!text;
-  }
   buttons.forEach((button,i)=>button.onclick=()=>{
-    choice=i;
     buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(i===j)));
-    input.placeholder=choices[i][2];
-    preview();
+    $("writingPrompt").textContent=choices[i][1];
   });
   buttons[0].click();
-  input.oninput=preview;
-  if(include) include.onchange=preview;
+  input.oninput=()=>{
+    const copied=sameReference(input.value,context);
+    $("rewriteHint").hidden=!copied;
+    apply.disabled=copied||!input.value.trim();
+  };
   $("cancelDraft").onclick=closeDialog;
   apply.onclick=()=>{
-    if(!input.value.trim()||owner!==paper||!target.isConnected) return;
-    target.value+=(target.value?"\n":"")+$("draftText").textContent;
+    const text=input.value.trim();
+    if(!text||sameReference(text,context)||owner!==paper||!target.isConnected) return;
+    target.value+=(target.value?"\n":"")+text;
     target.dispatchEvent(new Event("input",{bubbles:true}));
     closeDialog();
     target.focus();
@@ -337,16 +357,16 @@ function openReviewTemplate(guide,index) {
     target.scrollIntoView({block:"nearest"});
   };
 }
-function bindReviewGuide(guide) {
+function bindReviewGuide(guide,proposal) {
   const articles=$("sheet").querySelectorAll(".item");
   $("sheet").querySelectorAll("[data-jump]").forEach(button=>button.onclick=()=>{
     const article=articles[+button.dataset.jump];
     article.scrollIntoView({block:"start"});
     article.querySelector(".score").focus({preventScroll:true});
   });
-  $("sheet").querySelectorAll(".wholeTemplate").forEach(button=>button.onclick=()=>openReviewTemplate(guide));
+  $("sheet").querySelectorAll(".wholeTemplate").forEach(button=>button.onclick=()=>openReviewTemplate(guide,proposal?.overall));
   articles.forEach((article,i)=>{
-    article.querySelector(".partTemplate").onclick=()=>openReviewTemplate(guide,i);
+    article.querySelector(".partTemplate").onclick=()=>openReviewTemplate(guide,proposal?.entries?.[i].note,i);
   });
   syncReviewTargets(guide);
 }
