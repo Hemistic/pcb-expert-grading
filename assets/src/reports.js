@@ -1,6 +1,14 @@
 "use strict";
 const mdText=x=>String(x??"").replace(/\\/g,"\\\\").replace(/[<>\[\]*`|_#]/g,c=>"\\"+c).replace(/\r?\n/g,"<br>");
+// A blank paper or a partial draft carries no new expert verdict.
+function expertAcceptance(p,summary) {
+  if(p.blank || !summary.complete || !summary.count) return "";
+  if(p.record.passed===false) throw Error(p.name+" 的历史验收记录须复核，请在整卷评语下方确认后另存新版。");
+  return "合格";
+}
+
 function report(task,external,papers=reportPapers(task)) {
+  papers.forEach(checkPaperLanguage);
   const images=[];
   const out=["# "+mdText(task.title)+" · 人工评分报告","",mdText([task.id,task.version&&"v"+task.version,new Date().toLocaleString("zh-CN")].filter(Boolean).join(" · ")),"",
     "| 答卷 | 原分 | 人工分 | 满分 | 分差 | 已评 |","|---|---:|---:|---:|---:|---:|"];
@@ -11,9 +19,6 @@ function report(task,external,papers=reportPapers(task)) {
   for(const p of papers) {
     const s=stats(p);
     out.push("","## "+mdText(p.name),"");
-    if(p.run.model) out.push("模型　"+mdText(p.run.model),"");
-    if(p.record.assisted===true) out.push("本卷填写时使用了 PCB 快审建议。","");
-    if(p.reward!==null) out.push("Harbor reward　"+p.reward,"");
     if(p.mismatch) out.push("PCB 指纹与评分记录不同，需复核。","");
     for(const [i,b] of p.boards.entries()) out.push(mdText(b.path)+"　SHA-256　"+p.hashes[i],"");
     out.push("| 评分项 | 满分 | 原分 | 人工分 | 评语 |","|---|---:|---:|---:|---|");
@@ -22,7 +27,8 @@ function report(task,external,papers=reportPapers(task)) {
       out.push(`| ${mdText(r.title)} | ${fmt(r.limit)} | ${fmt(r.original)} | ${item.value?fmt(num(item.value)):"待评"} | ${mdText(item.note)} |`);
     });
     out.push("","已评小计 "+fmt(s.partial)+" / "+fmt(s.max)+"　最终分 "+(s.complete?fmt(s.total):"待评")+(s.adjusted===null?"":"（指定最终分 "+s.adjusted+"）"),"");
-    if(typeof p.record.passed==="boolean") out.push("专家工程验收　"+(p.record.passed?"通过":"未通过"),"");
+    const acceptance=expertAcceptance(p,s);
+    if(acceptance) out.push("专家工程验收　"+acceptance,"");
     if(p.record.overall) out.push("整卷评语　"+mdText(p.record.overall),"");
     rules(p).forEach((r,i)=>{
       const item=p.record.items[i];
@@ -36,29 +42,42 @@ function report(task,external,papers=reportPapers(task)) {
       }
     });
   }
-  return {text:out.join("\n"),images};
+  return {text:checkedText(out.join("\n"),"评分报告"),images};
+}
+// Excel uses the UTF-8 signature to detect the encoding when opening a CSV directly.
+function csvText(rows) {
+  function cell(value) {
+    let text=String(value??"");
+    if(typeof value==="string"&&/^\s*[=+\-@]/.test(text)) text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }
+  return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
 }
 function csv() {
-  const data=[["题目","版本","答卷","模型","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语"]];
+  const data=[["题目","版本","答卷","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语","专家工程验收"]];
   for(const p of reportPapers()) {
+    checkComment(p.record.overall,p.name+" · 整卷评语");
     const s=stats(p);
-    data.push([task.title,task.version,p.name,p.run.model,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall]);
+    data.push([task.title,task.version,p.name,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall,expertAcceptance(p,s)]);
   }
-  function cell(v) {
-    let s=String(v??"");
-    if(typeof v==="string" && /^\s*[=+\-@]/.test(s)) s="'"+s;
-    return '"'+s.replaceAll('"','""')+'"';
-  }
-  return "\ufeff"+data.map(row=>row.map(cell).join(",")).join("\r\n");
+  return checkedText(csvText(data),"成绩汇总");
 }
 function snapshot(task,papers=activePapers(task)) {
-  return {format:"pcb-review/1",task:{key:task.key,id:task.id,title:task.title,version:task.version,root:task.root,scoring:task.scorer},savedAt:new Date().toISOString(),
+  const data={format:"pcb-review/1",task:{key:task.key,id:task.id,title:task.title,version:task.version,root:task.root,scoring:task.scorer},savedAt:new Date().toISOString(),
     candidate:task.session?.candidate,expected:task.session?.expected,
-    papers:papers.map(p=>({
-      name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
-      board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),boards:p.boards.map((b,i)=>({path:b.path,sha256:p.hashes[i]})),
-      original:p.original,reward:p.reward,summary:stats(p),criteria:rules(p).map(({id,title,rule,limit,original})=>({id,title,rule,limit,original})),record:p.record
-    }))};
+    papers:papers.map(p=>{
+      const summary=stats(p);
+      const record=expertAcceptance(p,summary) ? {...p.record,passed:true} : p.record;
+      return {
+        name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
+        board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),
+        boards:p.boards.map((b,i)=>({path:b.path,sha256:p.hashes[i]})),
+        original:p.original,reward:p.reward,summary,
+        criteria:rules(p).map(({id,title,rule,limit,original})=>({id,title,rule,limit,original})),record
+      };
+    })};
+  data.papers.forEach(checkPaperLanguage);
+  return data;
 }
 function validateRecord(p,record) {
   const check=(v,limit)=>typeof v==="string" && (v==="" || (num(v)!==null&&+v>=0&&+v<=limit));

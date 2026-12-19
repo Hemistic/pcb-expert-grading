@@ -18,6 +18,8 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from language import check_file
+
 PAGE = Path(__file__).resolve().parents[1] / "assets" / "PCB专家打分.html"
 DATA_TAG = b'<script type="application/json" id="reviewData">'
 ADVICE_TAG = b'<script type="application/json" id="reviewAdvice">'
@@ -253,7 +255,10 @@ class Package:
             check(len(manifests) <= 1, "题包中有多层清单，请单独打开目标包")
             index = manifests[0] if manifests else None
             if all(name in self.files for name in additions):
-                check(all(self.read(name) == data for name, data in additions.items()), "同名标注已有其他内容")
+                for name, data in additions.items():
+                    content = self.read(name)
+                    check(content == data, "同名标注已有其他内容")
+                    check_file(name, content)
                 return dict(path=str(self.source), revision=self.revision, manifest=index)
             check(payload["revision"] == self.revision, "题包已更新，请重新核对后重试")
             with exclusive_save(self.source / (index or root)):
@@ -306,7 +311,9 @@ class Package:
                     stage.rename(target)
                     published.append((target, stage))
                 for name, data in additions.items():
-                    check(sha((self.source / name).read_bytes()) == sha(data), "标注回读失败")
+                    content = (self.source / name).read_bytes()
+                    check(sha(content) == sha(data), "标注回读失败")
+                    check_file(name, content)
                 if index:
                     target = self.source / index
                     stage = stages.enter_context(staging_directory(target.parent))

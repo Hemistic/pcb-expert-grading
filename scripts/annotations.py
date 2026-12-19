@@ -8,6 +8,7 @@ import re
 import tempfile
 
 from grade import OUTPUT, VALIDATION, STAMP, check, sha
+from language import check_file, review_output
 
 
 def load(path):
@@ -92,7 +93,9 @@ def assemble(original, work, expected):
             if path.is_file():
                 rel = path.relative_to(task).as_posix()
                 check(OUTPUT.fullmatch(rel), "标注目录混入其他文件 " + rel)
-                originals[rel] = sha(path.read_bytes())
+                content = path.read_bytes()
+                check_file(rel, content)
+                originals[rel] = sha(content)
     labels = {}
     seen = set()
     drafts = set()
@@ -113,6 +116,7 @@ def assemble(original, work, expected):
         check(name in roster, "缺少实卷登记 " + name)
         for field in ("model", "job"):
             check(not paper.get(field) or paper[field] == roster[name][field], name + " 模型或作业编号不符")
+        check(paper["record"].get("passed") is True, name + " 缺少专家工程验收合格记录，请复核后提交新版")
         labels[name] = label(paper, relative)
     check(labels, "没有与应标清单匹配的完整专家评分")
     subjective = []
@@ -171,11 +175,13 @@ def convert(original, work, expected):
         output = work / ("annotations." + original.parent.name + ".json")
     if output.exists():
         check(load(output) == result, "该版本已生成，内容不一致")
+        review_output(output)
         return output
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         staged = Path(tmp) / output.name
         staged.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
                           encoding="utf-8")
+        review_output(staged)
         check(not output.exists(), "目标文件已生成，请重试")
         staged.rename(output)
     print("已转录", len(result["labels"]), "卷，待收", len(expected) - len(result["labels"]), "卷")

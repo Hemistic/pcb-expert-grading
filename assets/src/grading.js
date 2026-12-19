@@ -81,7 +81,7 @@ function updateTotals() {
       <div class="row"><span class="grow">${machineLabel()} ${fmt(p.original)}</span><span class="${s.complete?"accent":""}">${manual}</span></div></button>`;
   }).join("");
   $("papers").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>choosePaper(papers[i]));
-  $("done").textContent=done+" / "+papers.length+" 已评";
+  $("done").textContent=done+" / "+papers.length+(task.source?.bound?.batchId?" 已填分":" 已评");
   $("progress").style.width=100*done/papers.length+"%";
   const s=stats(paper);
   $("totals").innerHTML=`<span><small>${machineLabel()}</small><b>${fmt(paper.original)}</b></span>
@@ -110,7 +110,7 @@ function paintSheet() {
   if(tab==="measure") return evidence();
   const rows=rules(paper),s=stats(paper);
   const guide=reviewGuide(paper);
-  const proposal=quickProposal(task,paper,guide);
+  const proposal=quickProposal(task,paper);
   const warnings=[];
   if(task.session) warnings.push((portableTask(task)?"离线阅卷":"内部阅卷")+" · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
@@ -144,7 +144,7 @@ function paintSheet() {
         </div>
       </div>
       <div class="edit">
-        <textarea rows="${item.note?2:1}" aria-label="分项评语" placeholder="填写评分意见或扣分原因">${escapeHTML(item.note)}</textarea>
+        <textarea rows="${item.note?2:1}" aria-label="分项评语" placeholder="用一段话说明这项做到了什么，为什么给这个分数。">${escapeHTML(item.note)}</textarea>
         <button class="partTemplate">${icon("edit")}评语模板</button>
         <button class="capture" ${boards.length?"":"disabled"}>${icon("camera")}截取板图</button>
         <button class="attach">${icon("image")}附图</button>
@@ -156,18 +156,33 @@ function paintSheet() {
     </article>`;
   }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
     ${proposal?.overall?overallReference(proposal.overall):""}
-    <label for="overall">请用自己的话评价评分标准和实际走线。若与机评分数不同，请说明理由。</label>
-    <textarea id="overall" rows="3" placeholder="哪条评分标准合理或需要调整？为什么？&#10;哪些线走得好，哪些线有问题？请结合具体网络说明。">${escapeHTML(paper.record.overall)}</textarea>
+    <label for="overall">总评写一段，说明完成情况和给分依据。验收结论见下方专栏。</label>
+    <textarea id="overall" rows="3" placeholder="哪些工作已经完成？哪一个问题最影响这块板的得分？">${escapeHTML(paper.record.overall)}</textarea>
     <small class="warn" id="repeatedNote" hidden></small>
     <div class="row wrap"><label for="expertPass">专家工程验收</label>
-      <select id="expertPass"><option value="">未判定</option><option value="yes">通过</option><option value="no">未通过</option></select></div>
+      ${paper.record.passed===false
+        ? '<select id="expertPass"><option value="">历史记录待复核</option><option value="yes">确认合格</option></select>'
+        : '<output class="accent" id="expertPass">合格</output>'}</div>
     <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
       <small class="grow">留空按分项合计，全部填完后生效</small><button id="next" class="primary">下一卷 ${icon("arrow")}</button></div></section>`;
-  $("expertPass").value=paper.record.passed===true?"yes":paper.record.passed===false?"no":"";
-  $("expertPass").onchange=e=>{
-    paper.record.passed=e.target.value?e.target.value==="yes":null;
-    save();
-  };
+  if(paper.record.passed===false) {
+    $("expertPass").onchange=e=>{
+      if(e.target.value!=="yes") return;
+      paper.record.passed=true;
+      e.target.disabled=true;
+      save();
+    };
+  }
+  for(const field of $("sheet").querySelectorAll(".edit textarea, #overall")) {
+    const warning=document.createElement("small");
+    warning.className="warn";
+    warning.textContent="请保留具体问题和给分依据，核对与专家工程验收冲突的表述。";
+    const anchor=field.closest(".edit")||field;
+    anchor.after(warning);
+    const check=()=>{warning.hidden=!acceptanceConflict(field.value)};
+    field.addEventListener("input",check);
+    check();
+  }
   $("sheet").querySelectorAll("article").forEach((el,i)=>{
     const r=rows[i],item=paper.record.items[i];
     const input=el.querySelector(".score"),note=el.querySelector("textarea");

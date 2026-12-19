@@ -204,7 +204,7 @@ function reviewPanel(guide,proposal) {
       <b class="${part.loss?"warn":"accent"}">${status}</b></button>`;
   });
   return `<section class="box review" aria-label="阅卷提示">
-    <div class="row wrap"><h3>阅卷提示</h3><small class="grow">${proposal?.entries?"PCB 快审建议":"机评依据"}</small>
+    <div class="row wrap"><h3>阅卷提示</h3><small class="grow">${proposal?.entries?"评分参考":"机评依据"}</small>
       <button class="wholeTemplate link">${icon("edit")}整卷评语模板</button></div>
     ${adviceHeader(proposal,guide)}
     <div class="reviewNav">${proposal?.entries?"<small>机评分项</small>":""}${links.join("")}</div>
@@ -245,7 +245,7 @@ function syncReviewTargets(guide) {
     }
     return [...found];
   }
-  const proposal=quickProposal(task,owner,guide);
+  const proposal=quickProposal(task,owner);
   const byPart=guide.parts.map((part,i)=>{
     const entry=proposal?.entries?.[i];
     // In old score sheets labels like D1 mean a group. Use their explicit net bindings.
@@ -286,28 +286,28 @@ function reviewTemplates(guide,part) {
   const choices=[];
   if(!part) {
     if(guide.totalIssue) {
-      choices.push(["总分复核","整卷归零或封顶的处理是否符合问题的严重程度？哪些走线受影响，哪些局部成果仍值得肯定？"]);
+      choices.push(["总分复核","这个问题影响整板还是局部？据此判断归零或封顶是否合适。"]);
     }
     if(guide.parts.some(p=>p.blocked)) {
-      choices.push(["前置条件","前一项未通过就暂停下一项计分，是否合理？结合本卷的断点或已完成的局部走线说明。"]);
+      choices.push(["前置条件","前一项的问题影响了哪项功能？后续项目一起扣分是否合理？"]);
     }
     choices.push(
-      ["分值分配","哪项分值与实际影响相称，哪项偏重或偏轻？举一处走线说明这份板做得怎么样。"],
-      ["给分依据","哪条评分标准能反映走线质量？对照实际焊盘、走线或过孔，说明这卷的给分是否恰当。"],
-      ["遗漏或误判","评分标准漏掉了什么，或机评把哪里判错了？结合具体网络说明实际走线和应给的分数。"]
+      ["分值分配","看这块板最重要的功能完成了多少。主要分值放在这里是否合适？"],
+      ["给分依据","先判断整板的完成情况。哪些成果或缺陷最能解释这个分数？"],
+      ["遗漏或误判","这个分数偏高还是偏低？用一处事实说明是标准有遗漏，还是评分器判错了。"]
     );
     return choices;
   }
   if(part.blocked) {
-    choices.push(["前置条件","哪项还没通过？请说明它为什么会影响本项计分，以及该先复查哪里。"]);
+    choices.push(["前置条件","哪项条件没满足？为什么这项还不能计分？"]);
   }
   if(part.loss>0) {
-    choices.push(["扣分依据","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
+    choices.push(["扣分依据","哪项要求没达到？还有哪些成果可以得分？"]);
   }
   choices.push(
-    ["完成情况","写明检查对象、已完成的部分、尚存问题及给分依据。"],
-    ["调整评分","写出机评与板上实际情况的差别、建议分值及依据。"],
-    ["证据不足","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
+    ["完成情况","这项工作做到了哪一步？按这条标准应当怎样给分？"],
+    ["调整评分","哪一处实物与机评结论不符？这会怎样影响本项得分？"],
+    ["证据不足","还缺什么依据？哪些结果可以确认？"]
   );
   return choices;
 }
@@ -342,11 +342,11 @@ function openReviewTemplate(guide,reference,index) {
     <div class="row wrap"><b>${escapeHTML(owner.name)}</b><small>${escapeHTML(part?.name||"整卷")}</small></div>
     ${example}
     <div class="row wrap modes">${choices.map(([name])=>`<button>${name}</button>`).join("")}</div>
-    <label for="expertObservation"><strong>${part?"你的复核意见":"你对评分标准和实际走线的评价"}</strong></label>
+    <label for="expertObservation"><strong>${part?"你的复核意见":"整板完成情况或评分判断"}</strong></label>
     <p id="writingPrompt"></p>
-    <textarea rows="3" id="expertObservation" placeholder="用自己的话写下判断和依据"></textarea>
+    <textarea rows="3" id="expertObservation" placeholder="只写一段，先说判断，再说主要原因。"></textarea>
     <small class="warn" id="rewriteHint" hidden>请用自己的话转述后再写入。</small>
-    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"仅写入你填写的复核意见。"}</small>
+    <div class="row wrap"><small class="grow">${target.value?"补充内容将接在原评语后，合为一段。":"仅写入你填写的复核意见。"}</small>
       <button id="cancelDraft">取消</button><button id="applyDraft" class="primary" disabled>${target.value?"追加到":"写入"}${label}</button></div>
   </div>`,"templateDialog");
   const input=$("expertObservation"),apply=$("applyDraft");
@@ -358,14 +358,19 @@ function openReviewTemplate(guide,reference,index) {
   buttons[0].click();
   input.oninput=()=>{
     const copied=sameReference(input.value,context);
-    $("rewriteHint").hidden=!copied;
-    apply.disabled=copied||!input.value.trim();
+    const multiline=hasParagraphBreak(input.value)||hasParagraphBreak(target.value);
+    $("rewriteHint").textContent=multiline?"请将原评语和补充内容各写成一段，去掉换行。":"请用自己的话转述后再写入。";
+    $("rewriteHint").hidden=!copied&&!multiline;
+    apply.disabled=multiline||copied||!input.value.trim();
   };
   $("cancelDraft").onclick=closeDialog;
   apply.onclick=()=>{
     const text=input.value.trim();
     if(!text||sameReference(text,context)||owner!==paper||!target.isConnected) return;
-    target.value+=(target.value?"\n":"")+text;
+    if(hasParagraphBreak(text)||hasParagraphBreak(target.value)) return;
+    const previous=target.value.trimEnd();
+    const separator=previous&&!/[。！？.!?，,；：]$/.test(previous)?"。":"";
+    target.value=previous+separator+text;
     target.dispatchEvent(new Event("input",{bubbles:true}));
     closeDialog();
     target.focus();

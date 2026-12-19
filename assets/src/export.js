@@ -72,7 +72,7 @@ function explainRow(row) {
 }
 
 function accepted(data) {
-  const flags=[data.engineering_pass,data.release_pass,data.passed,data.full_acceptance,
+  const flags=[data.engineering_pass,data.release_pass,data.passed,data.accepted,data.full_acceptance,
     data.engineering_release_ok,data.full_board?.accepted,data.evidence?.all_requirements_pass]
     .filter(v=>typeof v==="boolean");
   return flags.length && flags.every(v=>v===flags[0])?flags[0]:null;
@@ -87,24 +87,19 @@ function labelTime(p,task) {
 }
 function comparison(task,selected) {
   const items=task.template.length?task.template:task.papers[0].rows;
-  const rows=[["试次","模型",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","工程通过",
-    "标注时评分版","标注时机评","专家分","人工减机评","分差说明"]];
-  function add(name,model,details,total,data,old={},human=null,note="") {
+  const rows=[["试次",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","机评工程通过",
+    "标注时评分版","标注时机评","专家分","人工减机评","分差说明","专家工程验收"]];
+  function add(name,details,total,data,old={},human=null,note="",expert="") {
     const points=items.map(item=>details.find(row=>row.id===item.id)?.original);
     const pass=accepted(data);
-    rows.push([name,model,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
-      human!==null && total!==null?Number((human-total).toFixed(10)):"",note]);
+    rows.push([name,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
+      human!==null && total!==null?Number((human-total).toFixed(10)):"",note,expert]);
   }
-  if(task.refScore) add("gold","金标",task.template,task.reference.score??task.reference.total,task.reference);
+  if(task.refScore) add("gold",task.template,task.reference.score??task.reference.total,task.reference);
   const s=stats(selected);
-  add(selected.run.trial_id||selected.name,selected.run.model,selected.rows,selected.original,selected.data,
-      s.complete?labelTime(selected,task):null,s.total,selected.record.overall);
-  function cell(value) {
-    let text=String(value??"");
-    if(typeof value==="string"&&/^\s*[=+\-@]/.test(text)) text="'"+text;
-    return '"'+text.replaceAll('"','""')+'"';
-  }
-  return rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+  add(selected.run.trial_id||selected.name,selected.rows,selected.original,selected.data,
+      s.complete?labelTime(selected,task):null,s.total,selected.record.overall,expertAcceptance(selected,s));
+  return checkedText(csvText(rows)+"\r\n","评分对照");
 }
 function wasEdited(p) {
   return typeof p.record.passed==="boolean" || p.record.overall.trim() || p.record.adjusted!=="" ||
@@ -257,11 +252,12 @@ function confirmReviews() {
     const score=stats(p);
     const heading=escapeHTML(title(entry))+"　"+escapeHTML(t.title);
     const verdict=score.complete?"人工分 "+fmt(score.total)+" / "+fmt(score.max):"草稿 · 已填 "+score.count+" / "+rules(p).length+" 项";
+    const acceptance=payload&&score.complete?"专家工程验收　"+expertAcceptance(p,score):"";
     const remaining=queue.slice(results.length+1).some(row=>row.t===t);
     const previous=results.at(-1);
     dialog("保存确认单　"+(results.length+1)+" / "+queue.length,
       '<div class="savePlan">'+(previous?'<small>'+escapeHTML(title(queue[results.length-1]))+(previous.path?" 已保存":" 已跳过")+'</small>':"")+
-      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict].filter(Boolean).join("　"))+'</p>'+
+      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict,acceptance].filter(Boolean).join("　"))+'</p>'+
       (boards?'<div class="outPath">答卷 PCB　'+escapeHTML(boards)+'</div>':"")+'</div>'+
       (payload?promptFiles(t,payload):"")+'<p id="saveError" role="alert" class="warn">'+escapeHTML(error)+'</p>'+
       '<div class="saveActions row wrap"><button id="endSaving">结束本次保存</button><div class="grow"></div>'+

@@ -129,6 +129,11 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .box.review{background:#f6fcfa;border-color:#c2e1d9;padding:12px 18px 14px}
 .review h3{color:#086557}
 .adviceSummary{margin:3px 0 10px}
+.adviceLine p{-webkit-user-select:text;user-select:text}
+.adviceLine .pickNote{margin-left:12px;font-size:13px;min-height:30px;padding:1px 6px}
+.pickSentences label{display:flex;align-items:flex-start;gap:10px;line-height:1.6;font-size:15px;cursor:pointer}
+.pickSentences input[type=checkbox]{flex:none;width:19px;height:19px;min-height:19px;accent-color:var(--teal);margin:3px 0}
+.pickSentences textarea{width:100%;font-size:16px;line-height:1.6}
 .adviceSummary b{color:#075e53;font-size:17px}
 .adviceSummary .row{font-size:13px}
 .adviceSummary details{font-size:13px}
@@ -138,8 +143,6 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .scoreFields [data-accept]{font-weight:600;border:1px solid #b8ded4;background:var(--pale);padding:5px 10px}
 .scoreFields [data-accept]:disabled{opacity:.72;text-decoration:none}
 .adviceLine p,.item .adviceLine p{color:var(--ink);font-size:14px;line-height:1.65;margin:2px 0 0;overflow-wrap:anywhere}
-.overallReference{display:grid;gap:10px;margin:0}
-.overallReference>div+div{border-top:1px solid #d5e4ec;padding-top:9px}
 @media(max-width:640px){
   .adviceSummary button.primary{flex-basis:100%}
   .adviceLine{padding:7px 10px 9px}

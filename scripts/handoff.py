@@ -11,6 +11,7 @@ import tempfile
 
 from annotations import assemble, load
 from grade import check, sha, staging_directory
+from language import check_file, review_output
 
 SESSION = "grading-session.json"
 
@@ -114,16 +115,20 @@ def install_record(source, task, work, result, previous):
         check(rel.startswith(("review/", "verifier/validation/")), "专家原件路径不属于交接区域")
         dest = safe_relative(task, rel)
         if dest.exists():
-            check(sha(dest.read_bytes()) == digest, "题目录已有不同原件 " + rel)
+            content = dest.read_bytes()
+            check(sha(content) == digest, "题目录已有不同原件 " + rel)
+            check_file(rel, content)
         else:
             src = safe_relative(source, rel)
             check(src.is_file() and sha(src.read_bytes()) == digest, "原件缺失或内容已变 " + rel)
     if previous and json.loads(previous) == result:
+        review_output(path)
         check(all(safe_relative(task, rel).is_file() for rel in result["originals"]), "请核对既有标注原件")
         return
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         staged = Path(tmp) / "annotations.json"
         staged.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        review_output(staged)
         if previous:
             copy_verified(path, safe_relative(work, "history/annotations-" + sha(previous) + ".json"), sha(previous))
         written = []

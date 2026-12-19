@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import zipfile
 from grade import ADVICE_TAG, DATA_TAG, PAGE, serve, split_page, staging_directory
+from language import check_json
 from preload import prepare_batch
 from quick_review import collect
 
@@ -21,7 +22,9 @@ TOOLS = (
     "1_生成外发包.cmd",
     "2_提取回传包.cmd",
     "scripts/portable.py",
+    "scripts/pcb.py",
     "scripts/grade.py",
+    "scripts/language.py",
     "scripts/annotations.py",
     "scripts/handoff.py",
     "scripts/build.py",
@@ -137,6 +140,8 @@ def main():
     advice = previous_advice if data and data == previous else b""
     if args.advice:
         advice = collect(data, args.advice)
+    if advice:
+        check_json(json.loads(advice), "预载评语")
     if data != previous or advice != previous_advice or shell != shell_target or not existing:
         page = shell_target.replace(ADVICE_TAG, ADVICE_TAG + advice, 1)
         update(PAGE, page.replace(DATA_TAG, DATA_TAG + data, 1), args.check)

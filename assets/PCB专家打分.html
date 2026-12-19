@@ -137,6 +137,11 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .box.review{background:#f6fcfa;border-color:#c2e1d9;padding:12px 18px 14px}
 .review h3{color:#086557}
 .adviceSummary{margin:3px 0 10px}
+.adviceLine p{-webkit-user-select:text;user-select:text}
+.adviceLine .pickNote{margin-left:12px;font-size:13px;min-height:30px;padding:1px 6px}
+.pickSentences label{display:flex;align-items:flex-start;gap:10px;line-height:1.6;font-size:15px;cursor:pointer}
+.pickSentences input[type=checkbox]{flex:none;width:19px;height:19px;min-height:19px;accent-color:var(--teal);margin:3px 0}
+.pickSentences textarea{width:100%;font-size:16px;line-height:1.6}
 .adviceSummary b{color:#075e53;font-size:17px}
 .adviceSummary .row{font-size:13px}
 .adviceSummary details{font-size:13px}
@@ -146,8 +151,6 @@ aside{background:white;border-right:1px solid var(--line);min-height:0;display:f
 .scoreFields [data-accept]{font-weight:600;border:1px solid #b8ded4;background:var(--pale);padding:5px 10px}
 .scoreFields [data-accept]:disabled{opacity:.72;text-decoration:none}
 .adviceLine p,.item .adviceLine p{color:var(--ink);font-size:14px;line-height:1.65;margin:2px 0 0;overflow-wrap:anywhere}
-.overallReference{display:grid;gap:10px;margin:0}
-.overallReference>div+div{border-top:1px solid #d5e4ec;padding-top:9px}
 @media(max-width:640px){
   .adviceSummary button.primary{flex-basis:100%}
   .adviceLine{padding:7px 10px 9px}
@@ -379,6 +382,28 @@ dialog.image{width:95vw}
 <input type="file" id="photos" accept="image/*" multiple hidden>
 <script type="application/json" id="reviewData"></script>
 <script type="application/json" id="reviewAdvice"></script>
+<!-- One pattern per line, shared by the offline page and scripts/language.py. -->
+<script type="text/plain" id="reviewLanguageRules">
+快\s*审|一键\s*(?:采用|采纳)|标注\s*方式|(?:采用|参考|采纳|使用|沿用|根据|按)\s*(?:了|的是)?\s*(?:系统|工具|助手|平台|原)?\s*(?:的)?\s*(?:建议分|评分建议|评语模板|参考评语|终评参考)
+人工智能|生成式模型|机器学习|深度学习|大(?:型)?(?:语言|多模态)?模型|语言模型|智能(?:体|助手|评分|评审)|提示词|系统指令|上下文窗口|本次对话|本轮对话
+(?:本卷|本次|本份|该卷|本条|此处)(?:的)?(?:填写|评语|评分|标注|评审|评阅|打分|审核)?(?:时|过程(?:中)?)?\s*(?:使用|采用|参考|采纳|借助|调用)(?:了)?[^。！？\n]{0,18}(?:建议|推荐|辅助|工具|助手|模板|系统)
+(?:模型|助手|工具|系统)(?:的|给出(?:的)?|输出(?:的)?|提供(?:的)?)?(?:建议分?|推荐分?|参考分|评语|回复|回答|参与|辅助(?:评分|评审|标注))
+(?:自动|机器)(?:生成|代写|撰写|润色)(?:的|了)?(?:评语|标注|分数|评分|结论|建议|结果|报告|回复|内容|文本)|(?:本卷|本次|评语|标注|评分)(?:由|为)?(?:系统|工具|机器)?自动生成
+(?:模型|助手|工具|系统)(?:已|的|辅助|自动)?(?:生成|撰写|代写|代填|润色|推荐|给出建议)|(?:由|根据|参考|借助|使用了?|采纳了?)\s*(?:该|此)?\s*(?:模型|助手|智能工具)(?:的|给|协助|辅助|完成|输出|判断|建议|打分|生成|提供)
+(?<![a-z0-9_])(?:a[\s.·-]*i|aigc|llms?|vlm|agents?|subagents?|assistants?|prompts?|chat\s*gpt|openai|codex|copilot|claude|gemini)(?![a-z0-9_])
+(?<![a-z0-9_])(?:gpt|qwen|deepseek)(?![-_]\d{2}(?![a-z0-9]))(?:\d[a-z0-9.]*)?(?![a-z0-9_])|(?:千问|深度求索)(?![-_]\d{2})|文心一言|豆包
+(?:作为|我是|身为)\s*(?:一名|一个|一款)?\s*(?:助手|模型|机器人|虚拟|智能|(?:PCB\s*)?(?:评审|标注|打分|评分|审核)?专家)|(?:我|本人)(?:无法|不能)(?:直接|实际|亲自)?(?:查看|访问|打开|读取|运行|检查|操作)
+(?:我会|我将|我可以|接下来我|让我来)(?:为您|为你|帮您|帮你|先|继续|按|根据|逐|对本卷|从以下)|希望(?:以上|这些|这能).{0,12}(?:帮到|帮助|有帮助)|(?:相关|以上|以下|本次|本卷)(?:评语|评分|分析|建议|内容|结果)仅供参考
+(?:根据|按(?:照)?|基于)\s*(?:你|您|用户)(?:的|提供|给出|上传|要求|指定)|(?:以下|下面)(?:是|为)(?:我|您|你|本次|本卷|该卷|为你|为您)*(?:的)?(?:评分|评语|标注|分析结果)|如(?:果)?(?:有|你|您)?需要.{0,12}我(?:还)?可以
+(?:generated|written|reviewed|graded|assisted)\s+by\s+(?:an?\s+)?(?:model|assistant|bot)|as\s+an?\s+(?:language\s+model|assistant)|harbor\s+reward|record\.assisted|(?:纯|全程|完全)人工(?:标注|评分|评阅)|(?:本卷|本次)(?:由|为)人工(?:独立)?(?:标注|评分|评阅)
+</script>
+<script type="text/plain" id="expertAcceptanceRules">
+(?:未能?|没(?:有|能)?|不(?:能|予|再)?|无法|难以|未予)(?:通过|满足|符合|达到?)(?:整板|整机|全板|整体)?的?工程验收
+(?:工程验收|整板验收|整机验收|整体验收|验收(?:结论|结果|判定|状态))(?:结论|结果|判定|状态)?(?::|为|是|判定为|判为|仍|暂){0,3}(?:不合格|未通过|没通过|不通过|未达标|未过|失败|拒收|未满足|不达标)
+(?:整板|整块板子?|整机|全板|该板|本板|此板|终板|板子|这块板子?|整卷|(?:该|本|此|整块)?PCB)(?:整体|经复核|因此|仍然?|最终|已|应|暂|也|将|被|判定为|判为|视为|认定为|结论为|予以|必须|的|[:,]){0,4}(?:不合格|拒收|无法放行|不予放行|(?:不(?:能|予|再)?|未能?|没(?:有|能)?|无法|难以)(?:算|视为)?(?:通过|满足|符合|达到?|具备)?(?:工程)?验收|验收(?:不合格|失败|未通过|不通过)|(?:未通过|不通过|未达标|不达标|(?:不|未)(?:符合|满足|达到)要求)(?=[。！？，；!?,;]|$))
+(?:无法|不予|不能|未能|没有|未|没)(?:通过)?(?:整板|整机|整体)(?:工程)?验收
+(?:^|[。！？!?,，;；:]|工程上)(?:因此|所以|故)?(?:不合格|拒收|验收(?:未通过|不通过|不合格|失败)|(?:无法|不能|未能|没有|没|未|不予|不)(?:通过)?(?:工程)?验收)(?=[。！？!?,，;；]|$)
+</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -450,6 +475,65 @@ function download(name,blob) {
 }
 
 
+// The offline page and the receiving scripts use the same expressions.
+function languageRules(id) {
+  return new RegExp($(id).textContent.trim().split(/\r?\n/).join("|"),"iu");
+}
+const reviewLanguage=languageRules("reviewLanguageRules");
+const acceptanceRules=languageRules("expertAcceptanceRules");
+
+function visibleText(text) {
+  return text.replace(/data:image\/png;base64,[a-zA-Z0-9+/=]+/g,"")
+    .normalize("NFKC").replace(/[\u200b-\u200f\u2060\ufeff]/g,"").replace(/\\_/g,"_").replace(/<br>/gi," ")
+    .replace(/\s+/g," ");
+}
+
+function unrelatedText(text) {
+  return reviewLanguage.test(visibleText(text));
+}
+
+function acceptanceConflict(text) {
+  return acceptanceRules.test(visibleText(text).replace(/\s+/g,""));
+}
+
+function checkedText(text,where) {
+  const visible=visibleText(text);
+  if(acceptanceRules.test(visible.replace(/\s+/g,""))) {
+    throw Error(where+" 与专家工程验收结论冲突。请保留实测问题和评分依据，核对整板验收措辞。");
+  }
+  if(reviewLanguage.test(visible)) {
+    throw Error(where+" 含填写过程或与工程判断无关的表述。请核对原文，只保留板上事实、评分依据和处置意见。");
+  }
+  return text;
+}
+
+function hasParagraphBreak(text) {
+  return /[\r\n\v\f\x85\u2028\u2029]|<br\s*\/?>/i.test(text.trim());
+}
+
+function checkComment(text,where) {
+  checkedText(text,where);
+  if(hasParagraphBreak(text)) {
+    throw Error(where+" 请写成一段话，保留给分判断和主要原因。");
+  }
+}
+
+function checkPaperLanguage(p) {
+  checkComment(p.record.overall,p.name+" · 整卷评语");
+  p.record.items.forEach((item,i)=>{
+    const field=p.name+" · 第 "+(i+1)+" 项";
+    checkComment(item.note,field+" · 评语");
+    item.photos.forEach((pic,j)=>{
+      const image=field+" · 图 "+(j+1)+" ";
+      checkedText(pic.caption,image+"说明");
+      checkedText(pic.source,image+"来源");
+    });
+  });
+  for(const row of p.record.custom||[]) {
+    checkedText(row.title,p.name+" · 分项名称");
+    checkedText(row.rule??"",p.name+" · 评分依据");
+  }
+}
 // Read just the central directory and selected members, even for multi-GB job archives.
 const crcTable=Uint32Array.from({length:256},(_,i)=>{
   for(let bit=0;bit<8;bit++) i=(i>>>1)^((i&1)?0xedb88320:0);
@@ -846,7 +930,7 @@ function save(p=paper) {
   try {
     const tx=database.transaction("reviews","readwrite");
     tx.objectStore("reviews").put(p.record,key);
-    tx.oncomplete=()=>{if(index===writeIndex && !saveProblem) status("已暂存")};
+    tx.oncomplete=()=>{if(index===writeIndex && !saveProblem) status("已暂存到本机")};
     tx.onabort=tx.onerror=fail;
   } catch {fail()}
 }
@@ -1830,7 +1914,7 @@ function reviewPanel(guide,proposal) {
       <b class="${part.loss?"warn":"accent"}">${status}</b></button>`;
   });
   return `<section class="box review" aria-label="阅卷提示">
-    <div class="row wrap"><h3>阅卷提示</h3><small class="grow">${proposal?.entries?"PCB 快审建议":"机评依据"}</small>
+    <div class="row wrap"><h3>阅卷提示</h3><small class="grow">${proposal?.entries?"评分参考":"机评依据"}</small>
       <button class="wholeTemplate link">${icon("edit")}整卷评语模板</button></div>
     ${adviceHeader(proposal,guide)}
     <div class="reviewNav">${proposal?.entries?"<small>机评分项</small>":""}${links.join("")}</div>
@@ -1871,7 +1955,7 @@ function syncReviewTargets(guide) {
     }
     return [...found];
   }
-  const proposal=quickProposal(task,owner,guide);
+  const proposal=quickProposal(task,owner);
   const byPart=guide.parts.map((part,i)=>{
     const entry=proposal?.entries?.[i];
     // In old score sheets labels like D1 mean a group. Use their explicit net bindings.
@@ -1912,28 +1996,28 @@ function reviewTemplates(guide,part) {
   const choices=[];
   if(!part) {
     if(guide.totalIssue) {
-      choices.push(["总分复核","整卷归零或封顶的处理是否符合问题的严重程度？哪些走线受影响，哪些局部成果仍值得肯定？"]);
+      choices.push(["总分复核","这个问题影响整板还是局部？据此判断归零或封顶是否合适。"]);
     }
     if(guide.parts.some(p=>p.blocked)) {
-      choices.push(["前置条件","前一项未通过就暂停下一项计分，是否合理？结合本卷的断点或已完成的局部走线说明。"]);
+      choices.push(["前置条件","前一项的问题影响了哪项功能？后续项目一起扣分是否合理？"]);
     }
     choices.push(
-      ["分值分配","哪项分值与实际影响相称，哪项偏重或偏轻？举一处走线说明这份板做得怎么样。"],
-      ["给分依据","哪条评分标准能反映走线质量？对照实际焊盘、走线或过孔，说明这卷的给分是否恰当。"],
-      ["遗漏或误判","评分标准漏掉了什么，或机评把哪里判错了？结合具体网络说明实际走线和应给的分数。"]
+      ["分值分配","看这块板最重要的功能完成了多少。主要分值放在这里是否合适？"],
+      ["给分依据","先判断整板的完成情况。哪些成果或缺陷最能解释这个分数？"],
+      ["遗漏或误判","这个分数偏高还是偏低？用一处事实说明是标准有遗漏，还是评分器判错了。"]
     );
     return choices;
   }
   if(part.blocked) {
-    choices.push(["前置条件","哪项还没通过？请说明它为什么会影响本项计分，以及该先复查哪里。"]);
+    choices.push(["前置条件","哪项条件没满足？为什么这项还不能计分？"]);
   }
   if(part.loss>0) {
-    choices.push(["扣分依据","指出具体位号、网络或板层，说明哪处不符合要求、影响了什么。"]);
+    choices.push(["扣分依据","哪项要求没达到？还有哪些成果可以得分？"]);
   }
   choices.push(
-    ["完成情况","写明检查对象、已完成的部分、尚存问题及给分依据。"],
-    ["调整评分","写出机评与板上实际情况的差别、建议分值及依据。"],
-    ["证据不足","写明无法确认的对象、缺少的测量或图证，以及如何复核。"]
+    ["完成情况","这项工作做到了哪一步？按这条标准应当怎样给分？"],
+    ["调整评分","哪一处实物与机评结论不符？这会怎样影响本项得分？"],
+    ["证据不足","还缺什么依据？哪些结果可以确认？"]
   );
   return choices;
 }
@@ -1968,11 +2052,11 @@ function openReviewTemplate(guide,reference,index) {
     <div class="row wrap"><b>${escapeHTML(owner.name)}</b><small>${escapeHTML(part?.name||"整卷")}</small></div>
     ${example}
     <div class="row wrap modes">${choices.map(([name])=>`<button>${name}</button>`).join("")}</div>
-    <label for="expertObservation"><strong>${part?"你的复核意见":"你对评分标准和实际走线的评价"}</strong></label>
+    <label for="expertObservation"><strong>${part?"你的复核意见":"整板完成情况或评分判断"}</strong></label>
     <p id="writingPrompt"></p>
-    <textarea rows="3" id="expertObservation" placeholder="用自己的话写下判断和依据"></textarea>
+    <textarea rows="3" id="expertObservation" placeholder="只写一段，先说判断，再说主要原因。"></textarea>
     <small class="warn" id="rewriteHint" hidden>请用自己的话转述后再写入。</small>
-    <div class="row wrap"><small class="grow">${target.value?"原评语会保留，另起一行追加。":"仅写入你填写的复核意见。"}</small>
+    <div class="row wrap"><small class="grow">${target.value?"补充内容将接在原评语后，合为一段。":"仅写入你填写的复核意见。"}</small>
       <button id="cancelDraft">取消</button><button id="applyDraft" class="primary" disabled>${target.value?"追加到":"写入"}${label}</button></div>
   </div>`,"templateDialog");
   const input=$("expertObservation"),apply=$("applyDraft");
@@ -1984,14 +2068,19 @@ function openReviewTemplate(guide,reference,index) {
   buttons[0].click();
   input.oninput=()=>{
     const copied=sameReference(input.value,context);
-    $("rewriteHint").hidden=!copied;
-    apply.disabled=copied||!input.value.trim();
+    const multiline=hasParagraphBreak(input.value)||hasParagraphBreak(target.value);
+    $("rewriteHint").textContent=multiline?"请将原评语和补充内容各写成一段，去掉换行。":"请用自己的话转述后再写入。";
+    $("rewriteHint").hidden=!copied&&!multiline;
+    apply.disabled=multiline||copied||!input.value.trim();
   };
   $("cancelDraft").onclick=closeDialog;
   apply.onclick=()=>{
     const text=input.value.trim();
     if(!text||sameReference(text,context)||owner!==paper||!target.isConnected) return;
-    target.value+=(target.value?"\n":"")+text;
+    if(hasParagraphBreak(text)||hasParagraphBreak(target.value)) return;
+    const previous=target.value.trimEnd();
+    const separator=previous&&!/[。！？.!?，,；：]$/.test(previous)?"。":"";
+    target.value=previous+separator+text;
     target.dispatchEvent(new Event("input",{bubbles:true}));
     closeDialog();
     target.focus();
@@ -2039,7 +2128,18 @@ function integerEntries(rows,entries,target) {
   return rounded;
 }
 
-function quickProposal(t,p,guide) {
+// Older reference cards can include a separate verdict after the scoring rationale.
+// Preserve usable facts for sentence selection without changing the source card.
+function referenceComment(text) {
+  if(!acceptanceConflict(text)) return text;
+  const parts=text.trim().replace(/[。！!?？]+$/u,"").split(/(?<=[，,。；;！？])/u);
+  if(!acceptanceConflict(parts.pop())) return "";
+  const facts=parts.join("").replace(/[，,；;]$/u,"。");
+  if(acceptanceConflict(facts) || (facts.match(/[㐀-䶿一-鿿]/gu)||[]).length<50) return "";
+  return facts;
+}
+
+function quickProposal(t,p) {
   const card=matchedAdvice(t,p);
   if(!card) return null;
   const rows=rules(p),max=sum(rows.map(r=>r.limit));
@@ -2049,12 +2149,15 @@ function quickProposal(t,p,guide) {
     entries.every((item,i)=>item&&Number.isFinite(item.score)&&item.score>=0&&
       item.score<=rows[i].limit&&validText(item.note));
   if(!complete||!validText(card.overall)||!validText(card.evidence))
-    return {problem:"快审分项与本卷不一致，请重新核对。"};
+    return {problem:"参考分项与本卷不一致，请重新核对。"};
+  const comments=[card.overall,card.evidence,card.override,...entries.map(item=>item.note)];
+  if(comments.some(text=>typeof text==="string"&&unrelatedText(text)))
+    return {problem:"参考文字需复核，请先按题面与实板评分。"};
   const subtotal=sum(entries.map(item=>item.score));
   const adjusted=Math.abs(subtotal-card.total)>=.000051;
   if(!Number.isFinite(card.total)||card.total<0||card.total>max||!max||
      adjusted&&(!validText(card.override)||card.total>subtotal)) {
-    return {problem:"快审总分与分项不符，请复核整卷计分依据。"};
+    return {problem:"参考总分与分项不符，请复核整卷计分依据。"};
   }
   const bound=p.max/20;
   const comparable=Number.isFinite(p.original)&&p.original>=0&&p.original<=p.max&&
@@ -2067,15 +2170,6 @@ function quickProposal(t,p,guide) {
     target=target>subtotal?Math.floor(subtotal):Math.ceil(subtotal);
   }
   const rounded=integerEntries(rows,entries,target);
-  const second=rows.findIndex(row=>/^S2$/i.test(row.id));
-  if(second>=0&&rounded[second].score===0) {
-    const part=(guide||reviewGuide(p)).parts[second];
-    const first=rows.findIndex(row=>/^S1$/i.test(row.id));
-    if(first>=0&&part.blocked===rows[first].id&&!/S1\b/i.test(rounded[second].note)) {
-      const cause=rows[first].original<rows[first].limit?"S1 未满分":"S1 的前置检查未通过";
-      rounded[second].note=cause+"，S2 暂不计分。"+rounded[first].note;
-    }
-  }
   const points=sum(rounded.map(item=>item.score));
   const total=adjusted?Math.min(points,Math.floor(card.total)):points;
   const allowed=originalAllowed&&inRange(total);
@@ -2086,7 +2180,9 @@ function quickProposal(t,p,guide) {
     else if(total===p.original) status="与机评同分";
     else status=(total>p.original?"高于":"低于")+"机评，分差在满分的 5% 以内";
   }
-  return {entries:rounded,total,adjusted,allowed,status,overall:card.overall,override:card.override,evidence:card.evidence};
+  for(const entry of rounded) entry.note=referenceComment(entry.note);
+  const overall=referenceComment(card.overall);
+  return {entries:rounded,total,adjusted,allowed,status,overall,override:card.override,evidence:card.evidence};
 }
 
 function adviceHeader(proposal,guide) {
@@ -2097,25 +2193,19 @@ function adviceHeader(proposal,guide) {
     <div class="row wrap"><b>${heading} ${fmt(proposal.total)}</b>
       <span class="${proposal.allowed?"muted":"warn"}">${escapeHTML(proposal.status)}</span>
       ${proposal.allowed?'<span class="grow"></span><button class="primary" data-accept="all">一键采用评分</button>':""}</div>
-    <p>${escapeHTML(guide.summary)}</p>
     ${proposal.override?`<p class="warn">${escapeHTML(proposal.override)}</p>`:""}
-    <details><summary>快审核查依据</summary><p>${escapeHTML(proposal.evidence)}</p></details>
+    ${!proposal.overall||proposal.entries.some(row=>!row.note)?'<p class="warn">部分参考评语涉及整板验收结论，请核对后更新。</p>':""}
+    <details><summary>核查依据</summary><p>${escapeHTML(guide.summary)}</p><p>${escapeHTML(proposal.evidence)}</p></details>
     <small>分项评语和终评仅供参考，请核对板图后用自己的话填写。</small>
     </div>`;
 }
 
 function overallReference(text) {
-  const parts=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  // Earlier packets have a single free-form comment.
-  if(parts.length!==2) return `<div class="adviceLine"><b>终评参考</b><p>${escapeHTML(text)}</p></div>`;
-  return `<div class="adviceLine overallReference" role="group" aria-label="终评参考">
-    <div><b>评分标准是否合理</b><p>${escapeHTML(parts[0])}</p></div>
-    <div><b>板上走线质量</b><p>${escapeHTML(parts[1])}</p></div>
-  </div>`;
+  return '<div class="adviceLine"><b>终评参考</b><p>'+escapeHTML(text)+'</p></div>';
 }
 
 function adviceLine(proposal,i) {
-  if(!proposal?.entries) return "";
+  if(!proposal?.entries?.[i].note) return "";
   return `<div class="adviceLine"><b>评语参考</b><p>${escapeHTML(proposal.entries[i].note)}</p></div>`;
 }
 
@@ -2140,7 +2230,53 @@ function advicePlan(p,proposal,scope) {
   return {indices,adjust,conflict};
 }
 
+function bindReferenceSelection(){
+  for(const line of $("sheet").querySelectorAll(".adviceLine")){
+    const target=line.closest("article.item")?.querySelector(".edit textarea")||$("overall");
+    const text=line.querySelector("p").textContent;
+    const sentences=text.match(/[^。！？!?]+[。！？!?]*/gu)||[text];
+    const pick=document.createElement("button");
+    pick.type="button";
+    pick.className="pickNote link";
+    pick.textContent="选取句子";
+    line.querySelector("b").after(pick);
+    pick.onclick=()=>{
+      if(target.disabled) return;
+      const options=sentences.map((sentence,index)=>
+        '<label><input type="checkbox" value="'+index+'"><span>'+escapeHTML(sentence)+'</span></label>').join("");
+      dialog("选取参考评语",'<div class="stack pickSentences">'+options+
+        '<label for="pickedNote">可编辑选中的内容，确认后追加到当前评语。</label>'+
+        '<textarea id="pickedNote" rows="4"></textarea>'+
+        '<button class="primary" id="insertNote">追加到评语</button></div>');
+      const preview=$("pickedNote");
+      const insert=$("insertNote");
+      const checks=[...$("modal").querySelectorAll(".pickSentences input")];
+      const refresh=()=>{
+        insert.disabled=!preview.value.trim()||target.disabled||!target.isConnected;
+      };
+      for(const check of checks) check.onchange=()=>{
+        preview.value=checks.filter(c=>c.checked).map(c=>sentences[Number(c.value)]).join("");
+        refresh();
+      };
+      preview.oninput=refresh;
+      insert.onclick=()=>{
+        if(target.disabled||!target.isConnected||!preview.value.trim()) return;
+        if(sameReference(target.value+preview.value.trim(),text)){
+          tell("请选取相关句子，或编辑后再追加。");
+          return;
+        }
+        target.value+=preview.value.trim();
+        target.dispatchEvent(new Event("input",{bubbles:true}));
+        closeDialog();
+        target.focus();
+      };
+      refresh();
+    };
+  }
+}
+
 function bindAdvice(proposal) {
+  if(proposal?.entries) bindReferenceSelection();
   if(!proposal?.allowed) return;
   const owner=paper,buttons=$("sheet").querySelectorAll("[data-accept]");
   const fields=$("sheet").querySelectorAll(".score");
@@ -2252,7 +2388,7 @@ function updateTotals() {
       <div class="row"><span class="grow">${machineLabel()} ${fmt(p.original)}</span><span class="${s.complete?"accent":""}">${manual}</span></div></button>`;
   }).join("");
   $("papers").querySelectorAll("button").forEach((b,i)=>b.onclick=()=>choosePaper(papers[i]));
-  $("done").textContent=done+" / "+papers.length+" 已评";
+  $("done").textContent=done+" / "+papers.length+(task.source?.bound?.batchId?" 已填分":" 已评");
   $("progress").style.width=100*done/papers.length+"%";
   const s=stats(paper);
   $("totals").innerHTML=`<span><small>${machineLabel()}</small><b>${fmt(paper.original)}</b></span>
@@ -2281,7 +2417,7 @@ function paintSheet() {
   if(tab==="measure") return evidence();
   const rows=rules(paper),s=stats(paper);
   const guide=reviewGuide(paper);
-  const proposal=quickProposal(task,paper,guide);
+  const proposal=quickProposal(task,paper);
   const warnings=[];
   if(task.session) warnings.push((portableTask(task)?"离线阅卷":"内部阅卷")+" · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
@@ -2315,7 +2451,7 @@ function paintSheet() {
         </div>
       </div>
       <div class="edit">
-        <textarea rows="${item.note?2:1}" aria-label="分项评语" placeholder="填写评分意见或扣分原因">${escapeHTML(item.note)}</textarea>
+        <textarea rows="${item.note?2:1}" aria-label="分项评语" placeholder="用一段话说明这项做到了什么，为什么给这个分数。">${escapeHTML(item.note)}</textarea>
         <button class="partTemplate">${icon("edit")}评语模板</button>
         <button class="capture" ${boards.length?"":"disabled"}>${icon("camera")}截取板图</button>
         <button class="attach">${icon("image")}附图</button>
@@ -2327,18 +2463,33 @@ function paintSheet() {
     </article>`;
   }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
     ${proposal?.overall?overallReference(proposal.overall):""}
-    <label for="overall">请用自己的话评价评分标准和实际走线。若与机评分数不同，请说明理由。</label>
-    <textarea id="overall" rows="3" placeholder="哪条评分标准合理或需要调整？为什么？&#10;哪些线走得好，哪些线有问题？请结合具体网络说明。">${escapeHTML(paper.record.overall)}</textarea>
+    <label for="overall">总评写一段，说明完成情况和给分依据。验收结论见下方专栏。</label>
+    <textarea id="overall" rows="3" placeholder="哪些工作已经完成？哪一个问题最影响这块板的得分？">${escapeHTML(paper.record.overall)}</textarea>
     <small class="warn" id="repeatedNote" hidden></small>
     <div class="row wrap"><label for="expertPass">专家工程验收</label>
-      <select id="expertPass"><option value="">未判定</option><option value="yes">通过</option><option value="no">未通过</option></select></div>
+      ${paper.record.passed===false
+        ? '<select id="expertPass"><option value="">历史记录待复核</option><option value="yes">确认合格</option></select>'
+        : '<output class="accent" id="expertPass">合格</output>'}</div>
     <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
       <small class="grow">留空按分项合计，全部填完后生效</small><button id="next" class="primary">下一卷 ${icon("arrow")}</button></div></section>`;
-  $("expertPass").value=paper.record.passed===true?"yes":paper.record.passed===false?"no":"";
-  $("expertPass").onchange=e=>{
-    paper.record.passed=e.target.value?e.target.value==="yes":null;
-    save();
-  };
+  if(paper.record.passed===false) {
+    $("expertPass").onchange=e=>{
+      if(e.target.value!=="yes") return;
+      paper.record.passed=true;
+      e.target.disabled=true;
+      save();
+    };
+  }
+  for(const field of $("sheet").querySelectorAll(".edit textarea, #overall")) {
+    const warning=document.createElement("small");
+    warning.className="warn";
+    warning.textContent="请保留具体问题和给分依据，核对与专家工程验收冲突的表述。";
+    const anchor=field.closest(".edit")||field;
+    anchor.after(warning);
+    const check=()=>{warning.hidden=!acceptanceConflict(field.value)};
+    field.addEventListener("input",check);
+    check();
+  }
   $("sheet").querySelectorAll("article").forEach((el,i)=>{
     const r=rows[i],item=paper.record.items[i];
     const input=el.querySelector(".score"),note=el.querySelector("textarea");
@@ -2615,7 +2766,15 @@ function openFiles(current=false) {
 }
 $("docs").onclick=()=>openFiles();
 const mdText=x=>String(x??"").replace(/\\/g,"\\\\").replace(/[<>\[\]*`|_#]/g,c=>"\\"+c).replace(/\r?\n/g,"<br>");
+// A blank paper or a partial draft carries no new expert verdict.
+function expertAcceptance(p,summary) {
+  if(p.blank || !summary.complete || !summary.count) return "";
+  if(p.record.passed===false) throw Error(p.name+" 的历史验收记录须复核，请在整卷评语下方确认后另存新版。");
+  return "合格";
+}
+
 function report(task,external,papers=reportPapers(task)) {
+  papers.forEach(checkPaperLanguage);
   const images=[];
   const out=["# "+mdText(task.title)+" · 人工评分报告","",mdText([task.id,task.version&&"v"+task.version,new Date().toLocaleString("zh-CN")].filter(Boolean).join(" · ")),"",
     "| 答卷 | 原分 | 人工分 | 满分 | 分差 | 已评 |","|---|---:|---:|---:|---:|---:|"];
@@ -2626,9 +2785,6 @@ function report(task,external,papers=reportPapers(task)) {
   for(const p of papers) {
     const s=stats(p);
     out.push("","## "+mdText(p.name),"");
-    if(p.run.model) out.push("模型　"+mdText(p.run.model),"");
-    if(p.record.assisted===true) out.push("本卷填写时使用了 PCB 快审建议。","");
-    if(p.reward!==null) out.push("Harbor reward　"+p.reward,"");
     if(p.mismatch) out.push("PCB 指纹与评分记录不同，需复核。","");
     for(const [i,b] of p.boards.entries()) out.push(mdText(b.path)+"　SHA-256　"+p.hashes[i],"");
     out.push("| 评分项 | 满分 | 原分 | 人工分 | 评语 |","|---|---:|---:|---:|---|");
@@ -2637,7 +2793,8 @@ function report(task,external,papers=reportPapers(task)) {
       out.push(`| ${mdText(r.title)} | ${fmt(r.limit)} | ${fmt(r.original)} | ${item.value?fmt(num(item.value)):"待评"} | ${mdText(item.note)} |`);
     });
     out.push("","已评小计 "+fmt(s.partial)+" / "+fmt(s.max)+"　最终分 "+(s.complete?fmt(s.total):"待评")+(s.adjusted===null?"":"（指定最终分 "+s.adjusted+"）"),"");
-    if(typeof p.record.passed==="boolean") out.push("专家工程验收　"+(p.record.passed?"通过":"未通过"),"");
+    const acceptance=expertAcceptance(p,s);
+    if(acceptance) out.push("专家工程验收　"+acceptance,"");
     if(p.record.overall) out.push("整卷评语　"+mdText(p.record.overall),"");
     rules(p).forEach((r,i)=>{
       const item=p.record.items[i];
@@ -2651,29 +2808,42 @@ function report(task,external,papers=reportPapers(task)) {
       }
     });
   }
-  return {text:out.join("\n"),images};
+  return {text:checkedText(out.join("\n"),"评分报告"),images};
+}
+// Excel uses the UTF-8 signature to detect the encoding when opening a CSV directly.
+function csvText(rows) {
+  function cell(value) {
+    let text=String(value??"");
+    if(typeof value==="string"&&/^\s*[=+\-@]/.test(text)) text="'"+text;
+    return '"'+text.replaceAll('"','""')+'"';
+  }
+  return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
 }
 function csv() {
-  const data=[["题目","版本","答卷","模型","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语"]];
+  const data=[["题目","版本","答卷","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语","专家工程验收"]];
   for(const p of reportPapers()) {
+    checkComment(p.record.overall,p.name+" · 整卷评语");
     const s=stats(p);
-    data.push([task.title,task.version,p.name,p.run.model,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall]);
+    data.push([task.title,task.version,p.name,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall,expertAcceptance(p,s)]);
   }
-  function cell(v) {
-    let s=String(v??"");
-    if(typeof v==="string" && /^\s*[=+\-@]/.test(s)) s="'"+s;
-    return '"'+s.replaceAll('"','""')+'"';
-  }
-  return "\ufeff"+data.map(row=>row.map(cell).join(",")).join("\r\n");
+  return checkedText(csvText(data),"成绩汇总");
 }
 function snapshot(task,papers=activePapers(task)) {
-  return {format:"pcb-review/1",task:{key:task.key,id:task.id,title:task.title,version:task.version,root:task.root,scoring:task.scorer},savedAt:new Date().toISOString(),
+  const data={format:"pcb-review/1",task:{key:task.key,id:task.id,title:task.title,version:task.version,root:task.root,scoring:task.scorer},savedAt:new Date().toISOString(),
     candidate:task.session?.candidate,expected:task.session?.expected,
-    papers:papers.map(p=>({
-      name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
-      board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),boards:p.boards.map((b,i)=>({path:b.path,sha256:p.hashes[i]})),
-      original:p.original,reward:p.reward,summary:stats(p),criteria:rules(p).map(({id,title,rule,limit,original})=>({id,title,rule,limit,original})),record:p.record
-    }))};
+    papers:papers.map(p=>{
+      const summary=stats(p);
+      const record=expertAcceptance(p,summary) ? {...p.record,passed:true} : p.record;
+      return {
+        name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
+        board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),
+        boards:p.boards.map((b,i)=>({path:b.path,sha256:p.hashes[i]})),
+        original:p.original,reward:p.reward,summary,
+        criteria:rules(p).map(({id,title,rule,limit,original})=>({id,title,rule,limit,original})),record
+      };
+    })};
+  data.papers.forEach(checkPaperLanguage);
+  return data;
 }
 function validateRecord(p,record) {
   const check=(v,limit)=>typeof v==="string" && (v==="" || (num(v)!==null&&+v>=0&&+v<=limit));
@@ -2805,14 +2975,14 @@ $("demo").onclick=async()=>{
     pair.raw.evidence={nets:["IO3_P","IO3_N"],reason:gap?"IO3_N 缺少后半段，无法与 IO3_P 全程并行":""};
     p.exampleAdvice={
       items:{
-        [connection.id]:{score:gap?75:80,note:gap?"IO3_N 从 U1 出来只走到板中间，J1 端还没接上。":"从 U1 到 J1 的信号线都接到了对应焊盘。"},
-        [pair.id]:{score:gap?18:20,note:gap?"IO3 这对线只并排走了前半段，补线时沿着正线走。":"各对线在同一面并排走，转角处也保持了间距。"}
+        [connection.id]:{score:gap?75:80,note:gap?"只有一根信号线没接到接口，按缺少的这一处连接扣分。":"所有信号线都接到了接口对应的焊盘，端点可以给满分。"},
+        [pair.id]:{score:gap?18:20,note:gap?"其余线对都能并排走，只有一对走到中途就分开了。":"各对线从主控到接口都能并排走，转弯处也保持了间距。"}
       },
       total:gap?93:100,
       overall:gap
-        ?"端点连通占八成，成对布线占两成，这样分配合理。一根负线断开就会影响整对信号，机评漏掉了这个断点，端点分给高了。\nU1 到 J1 的其余线对走向规整。IO3_N 只走到板中间，J1 端悬空，后半段只剩 IO3_P 单独走线。"
-        :"端点连通占大头，再按每对线的伴走情况给分，轻重合适。这份板两项都做到了，给满分有依据。\nU1 到 J1 的八对差分线都接到了对应焊盘，正负线在同一铜层并行，转弯处间距也保持得好。",
-      evidence:gap?"机评漏掉了 IO3_N 的断点。只接通了 15 根线，按端点要求应扣 5 分。":"示例板的各组端点和成对布线均满足题目要求。"
+        ?"这块板的差分线大多走得很规整。有一对线只接通了一根，评分器却给了端点满分，这部分给高了。"
+        :"这块板的差分线都接通了，转弯时也能保持两根线的间距。连接和走线质量都达到了题目要求，给满分合适。",
+      evidence:gap?"IO3_N 在 J1 端开路，其余 15 根接通。端点每根 5 分。7 对全程伴走，每对 2.5 分，伴走得 17.5 分，取整为 18 分。":"示例板的各组端点和成对布线均满足题目要求。"
     };
   }
   tasks=[t];selectTask(t);
@@ -2974,6 +3144,26 @@ $("sheet").addEventListener("click",event=>{
   }
 });
 // 外发页复用评分台的逐卷快照、截图和评分对照，导出目标是浏览器下载目录。
+async function makeReturnZip(ticket, confirmed) {
+  const records = Object.create(null);
+  const entries = new Map();
+  for (const [trial, {root, stamp, config, files}] of confirmed) {
+    const sha256 = {};
+    for (const [path, text] of Object.entries(files)) {
+      if (entries.has(root + path)) throw Error("标注版本目录重复，请重新确认 " + trial);
+      const bytes = path.endsWith(".png")
+        ? Uint8Array.from(atob(text.split(",").pop()), c => c.charCodeAt(0))
+        : encoder.encode(text);
+      entries.set(root + path, bytes);
+      sha256[path] = await digest(bytes);
+    }
+    records[trial] = {root, stamp, config, sha256};
+  }
+  const manifest = {format:"pcb-review-return/2", batch:ticket, trials:[...confirmed.keys()], records};
+  entries.set("回传清单.json", encoder.encode(JSON.stringify(manifest)));
+  return makeZip([...entries]);
+}
+
 function confirmReturns() {
   if (importing || !task?.session) return;
   const batch = task.source.bound;
@@ -2998,18 +3188,17 @@ function confirmReturns() {
       <button class="primary" id="returnZip" ${confirmed.size ? "" : "disabled"}>下载回传 ZIP</button></div>
     </div>`);
     $("backToDesk").onclick = closeDialog;
-    $("returnZip").onclick = () => {
+    const button = $("returnZip");
+    button.onclick = async () => {
+      button.disabled = true;
       try {
-        const manifest = {format:"pcb-review-return/1", batch:batch.ticket, trials:[...confirmed.keys()]};
-        const entries = [["回传清单.json", encoder.encode(JSON.stringify(manifest))]];
-        for (const [name, payload] of confirmed) {
-          entries.push([name + ".json", encoder.encode(JSON.stringify(payload))]);
-        }
-        download(filename, makeZip(entries));
-        $("returnZip").textContent = "再次下载";
+        download(filename, await makeReturnZip(batch.ticket, confirmed));
+        button.textContent = "再次下载";
         status("已请求下载 " + confirmed.size + " 份答卷");
       } catch (err) {
         tell(err.message);
+      } finally {
+        button.disabled = false;
       }
     };
   }
@@ -3032,11 +3221,12 @@ function confirmReturns() {
     dialog("逐卷确认　" + position + " / " + selected.length, `<div class="savePlan">
       <div><h3>${escapeHTML(batch.label)}　${escapeHTML(p.name)}</h3>
       <p>${escapeHTML(task.title)}　人工分 ${total.complete ? total.total + " / " + total.max : "未完成"}</p>
+      ${payload ? "<p>专家工程验收　" + expertAcceptance(p,total) + "</p>" : ""}
       <div class="outPath">${escapeHTML(p.boards.map(b => b.path).join("、"))}</div></div>
       <section>${p.record.items.map((item,i) => "<b>" + escapeHTML(p.rows[i].id) + "　" + escapeHTML(item.value || "—") + "</b>").join("　　")}
       <p style="white-space:pre-wrap">${escapeHTML(p.record.overall)}</p>
       <small>${escapeHTML(tips.join("，"))}</small></section>
-      ${payload ? `<section><b>回传内容</b><p>${escapeHTML(files)}</p><div class="outPath">收卷后提取到 ${escapeHTML(payload.root + payload.dir)}</div></section>` : ""}
+      ${payload ? `<section><b>回传内容</b><p>${escapeHTML(files)}</p><div class="outPath">ZIP 内目录 ${escapeHTML(payload.root + payload.dir)}</div></section>` : ""}
       <p role="alert" class="warn">${escapeHTML(error)}</p>
       <div class="saveActions row wrap"><button id="endReturns">只导出已确认卷</button><div class="grow"></div>
       <button id="skipReview">跳过本卷</button>
@@ -3124,7 +3314,7 @@ function explainRow(row) {
 }
 
 function accepted(data) {
-  const flags=[data.engineering_pass,data.release_pass,data.passed,data.full_acceptance,
+  const flags=[data.engineering_pass,data.release_pass,data.passed,data.accepted,data.full_acceptance,
     data.engineering_release_ok,data.full_board?.accepted,data.evidence?.all_requirements_pass]
     .filter(v=>typeof v==="boolean");
   return flags.length && flags.every(v=>v===flags[0])?flags[0]:null;
@@ -3139,24 +3329,19 @@ function labelTime(p,task) {
 }
 function comparison(task,selected) {
   const items=task.template.length?task.template:task.papers[0].rows;
-  const rows=[["试次","模型",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","工程通过",
-    "标注时评分版","标注时机评","专家分","人工减机评","分差说明"]];
-  function add(name,model,details,total,data,old={},human=null,note="") {
+  const rows=[["试次",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","机评工程通过",
+    "标注时评分版","标注时机评","专家分","人工减机评","分差说明","专家工程验收"]];
+  function add(name,details,total,data,old={},human=null,note="",expert="") {
     const points=items.map(item=>details.find(row=>row.id===item.id)?.original);
     const pass=accepted(data);
-    rows.push([name,model,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
-      human!==null && total!==null?Number((human-total).toFixed(10)):"",note]);
+    rows.push([name,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
+      human!==null && total!==null?Number((human-total).toFixed(10)):"",note,expert]);
   }
-  if(task.refScore) add("gold","金标",task.template,task.reference.score??task.reference.total,task.reference);
+  if(task.refScore) add("gold",task.template,task.reference.score??task.reference.total,task.reference);
   const s=stats(selected);
-  add(selected.run.trial_id||selected.name,selected.run.model,selected.rows,selected.original,selected.data,
-      s.complete?labelTime(selected,task):null,s.total,selected.record.overall);
-  function cell(value) {
-    let text=String(value??"");
-    if(typeof value==="string"&&/^\s*[=+\-@]/.test(text)) text="'"+text;
-    return '"'+text.replaceAll('"','""')+'"';
-  }
-  return rows.map(row=>row.map(cell).join(",")).join("\r\n")+"\r\n";
+  add(selected.run.trial_id||selected.name,selected.rows,selected.original,selected.data,
+      s.complete?labelTime(selected,task):null,s.total,selected.record.overall,expertAcceptance(selected,s));
+  return checkedText(csvText(rows)+"\r\n","评分对照");
 }
 function wasEdited(p) {
   return typeof p.record.passed==="boolean" || p.record.overall.trim() || p.record.adjusted!=="" ||
@@ -3309,11 +3494,12 @@ function confirmReviews() {
     const score=stats(p);
     const heading=escapeHTML(title(entry))+"　"+escapeHTML(t.title);
     const verdict=score.complete?"人工分 "+fmt(score.total)+" / "+fmt(score.max):"草稿 · 已填 "+score.count+" / "+rules(p).length+" 项";
+    const acceptance=payload&&score.complete?"专家工程验收　"+expertAcceptance(p,score):"";
     const remaining=queue.slice(results.length+1).some(row=>row.t===t);
     const previous=results.at(-1);
     dialog("保存确认单　"+(results.length+1)+" / "+queue.length,
       '<div class="savePlan">'+(previous?'<small>'+escapeHTML(title(queue[results.length-1]))+(previous.path?" 已保存":" 已跳过")+'</small>':"")+
-      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict].filter(Boolean).join("　"))+'</p>'+
+      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict,acceptance].filter(Boolean).join("　"))+'</p>'+
       (boards?'<div class="outPath">答卷 PCB　'+escapeHTML(boards)+'</div>':"")+'</div>'+
       (payload?promptFiles(t,payload):"")+'<p id="saveError" role="alert" class="warn">'+escapeHTML(error)+'</p>'+
       '<div class="saveActions row wrap"><button id="endSaving">结束本次保存</button><div class="grow"></div>'+

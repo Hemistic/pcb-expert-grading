@@ -9,6 +9,7 @@ import shutil
 import subprocess
 
 from grade import PAGE, check, sha, split_page
+from language import check_json
 from materials import board_hash, compact, unpack
 
 
@@ -148,6 +149,17 @@ def prepare(data, folder):
     print("待快审", count, "卷，每卷写入各自目录下的 advice.json")
 
 
+def review_prose(text, location):
+    count = len(re.findall(r"[㐀-䶿一-鿿]", text))
+    check(count >= 50, f"{location} 的参考评语只有 {count} 个汉字，至少需要 50 个。请补充实板依据与给分理由。")
+    # Technical detail can be essential at a threshold. Flag it for review, never round the evidence.
+    if re.fullmatch(r"(?:本项|本卷|这项|整体)?(?:合理|正常|符合要求|不符合要求|评分合理|给分合理|完成得很好|走线较差|满分|零分|扣分)[。！.!]?", text):
+        raise ValueError(f"{location} 请补充影响得分的具体事实")
+    measurements = re.findall(r"\d+(?:\.\d+)?\s*(?:mm|mil|μm|µm|毫米|微米|%|％|°|Ω|ns|ps)", text, re.I)
+    if len(measurements) >= 3 or re.search(r"\d+\.\d{4,}", text):
+        print(f"{location} 请核对这些数值是否影响给分。测量明细放在核查依据里。")
+
+
 def validate(advice, name, packet):
     def text(value):
         return isinstance(value, str) and value.strip()
@@ -156,6 +168,7 @@ def validate(advice, name, packet):
         return type(value) in (int, float) and isfinite(value) and value >= 0
 
     check(isinstance(advice, dict), "建议文件应为 JSON 对象 " + name)
+    check_json(advice, name)
     rows = advice.get("items")
     check(isinstance(rows, dict) and rows, "缺少分项 " + name)
     # Only enforce schemas with explicit item IDs here. The browser also checks
@@ -165,7 +178,8 @@ def validate(advice, name, packet):
     else:
         criteria = json.loads(packet["score.json"]).get("items", [])
     if isinstance(criteria, dict):
-        criteria = list(criteria.values())
+        criteria = [dict(row, id=row.get("id", key)) if isinstance(row, dict) else row
+                    for key, row in criteria.items()]
     limits = {}
     if isinstance(criteria, list):
         for item in criteria:
@@ -173,10 +187,12 @@ def validate(advice, name, packet):
                 break
             if item.get("enabled") is False or item.get("status") == "disabled":
                 continue
-            limit = item.get("limit", item.get("max", item.get("maximum")))
+            limit = item.get("limit", item.get("max", item.get("maximum", item.get("max_score"))))
             if not number(limit) or not limit:
                 break
-            limits[str(item["id"])] = limit
+            item_id = str(item["id"])
+            check(item_id not in limits, f"{name} 的评分项编号重复 {item_id}")
+            limits[item_id] = limit
         else:
             if limits:
                 check(set(rows) == set(limits), "建议缺项或评分标准已变化 " + name)
@@ -185,6 +201,8 @@ def validate(advice, name, packet):
               f"{name} 的 {key} 缺建议分或评语")
         check(row["score"] == int(row["score"]), f"{name} 的 {key} 建议分须为整数，请按整卷合计分配余分")
         row["score"] = int(row["score"])
+        row["note"] = row["note"].strip()
+        review_prose(row["note"], f"{name} 的 {key} 项")
         if key in limits:
             check(row["score"] <= limits[key], f"{name} 的 {key} 超出满分")
     total = advice.get("total")
@@ -192,13 +210,8 @@ def validate(advice, name, packet):
           "需给出建议总分、终评和核查依据 " + name)
     check(total == int(total), "建议总分须为整数 " + name)
     advice["total"] = int(total)
-    paragraphs = [line.strip() for line in advice["overall"].splitlines() if line.strip()]
-    check(len(paragraphs) == 2 and paragraphs[0] != paragraphs[1],
-          f"{name} 的参考终评请写两段，第一段判断评分标准是否合理并说明理由，第二段结合具体网络评价走线质量")
-    advice["overall"] = "\n".join(paragraphs)
-    han_count = len(re.findall(r"[\u3400-\u4dbf\u4e00-\u9fff]", advice["overall"]))
-    check(han_count >= 50,
-          f"{name} 的参考终评仅有 {han_count} 个汉字，请结合评分条款和具体走线写到至少 50 个汉字")
+    advice["overall"] = advice["overall"].strip()
+    review_prose(advice["overall"], f"{name} 的总评")
     subtotal = sum(row["score"] for row in rows.values())
     check(subtotal == total or (total < subtotal and text(advice.get("override"))),
           "分项之和与总分不同，请说明归零或封顶依据 " + name)

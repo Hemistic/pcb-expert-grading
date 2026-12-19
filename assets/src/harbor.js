@@ -395,7 +395,7 @@ function save(p=paper) {
   try {
     const tx=database.transaction("reviews","readwrite");
     tx.objectStore("reviews").put(p.record,key);
-    tx.oncomplete=()=>{if(index===writeIndex && !saveProblem) status("已暂存")};
+    tx.oncomplete=()=>{if(index===writeIndex && !saveProblem) status("已暂存到本机")};
     tx.onabort=tx.onerror=fail;
   } catch {fail()}
 }

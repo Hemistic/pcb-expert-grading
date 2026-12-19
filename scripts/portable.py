@@ -1,5 +1,7 @@
 """给单题委托阅卷目录制作离线评分页，在独立副本中提取逐卷回传的标注。"""
 import argparse
+import base64
+import codecs
 import csv
 import json
 import os
@@ -11,9 +13,10 @@ import sys
 import zipfile
 
 import annotations
-from grade import (ADVICE_TAG, DATA_TAG, MANIFEST, OUTPUT, PAGE, VALIDATION, Package,
-                   bound_package, check, describe_file, safe_name, sha, split_page, staging_directory)
+from grade import (ADVICE_TAG, DATA_TAG, MANIFEST, OUTPUT, PAGE, STAMP, VALIDATION, Package,
+                   bound_package, check, describe_file, export_files, safe_name, sha, split_page, staging_directory)
 from handoff import SESSION
+from language import review_output
 from materials import compact, encode
 from preload import binding, review_file
 
@@ -141,8 +144,8 @@ def send(path, output):
         notes = f"""{label}　专家评分　共 {len(session['available'])} 卷
 
 1. 先解压，用新版 Edge 或 Chrome 打开评分 HTML。无需联网或安装软件。
-2. 左侧切卷，逐项填写分数与依据。先核对关键端点，再看走线和局部可得分之处。可用「截取板图」附图。
-3. 整卷评语请评价评分标准是否合理和实际走线质量。换电脑续评时，可在「报告与备份」导出完整评分 JSON。
+2. 左侧切卷，每项用一段话说明完成情况和给分依据。可用「截取板图」附图。
+3. 总评只写一段，说明完成情况和给分依据。专家工程验收统一记为合格，评语只写具体事实和得分影响。换电脑续评时，可在「报告与备份」导出完整评分 JSON。
 4. 点右上角「导出回传 ZIP」，逐卷确认，核对卷数后点「下载回传 ZIP」。请把文件名含「回传」的 ZIP 发回。
 """
         out = stage / "send.zip"
@@ -164,6 +167,42 @@ def send(path, output):
     return target
 
 
+def machine_basis(score, ref, name):
+    """Use the same score fields as scoreRows and labelTime in the grading page."""
+    flags = [score.get(k) for k in ("engineering_pass", "release_pass", "passed",
+                                    "full_acceptance", "engineering_release_ok")]
+    for group, key in (("full_board", "accepted"), ("evidence", "all_requirements_pass")):
+        if isinstance(score.get(group), dict):
+            flags.append(score[group].get(key))
+    flags = {flag for flag in flags if type(flag) is bool}
+    legacy_missing = not flags and type(score.get("accepted")) is bool
+    if type(score.get("accepted")) is bool:
+        flags.add(score["accepted"])
+    check(len(flags) <= 1, name + " 机评验收字段不一致。")
+    passed = next(iter(flags), None)
+
+    items = score.get("items")
+    check(isinstance(items, (list, dict)) and items, name + " 缺少机评分项。")
+    entries = items.items() if isinstance(items, dict) else enumerate(items)
+    points, criteria = {}, []
+    for key, row in entries:
+        check(isinstance(row, dict), name + " 机评分项格式有误。")
+        if row.get("enabled") is False or row.get("status") == "disabled":
+            continue
+        item_id = str(row.get("id", key))
+        limit = next((row[k] for k in ("max_score", "max", "maximum", "max_points", "full_score",
+                                        "maxScore", "maxPoints", "weight", "possible") if row.get(k) is not None), None)
+        value = row.get("points") if row.get("points") is not None else row.get("score")
+        check(item_id not in points and annotations.finite(limit) and limit > 0
+              and annotations.finite(value) and value <= limit, name + " 机评分项或满分异常 " + item_id)
+        criteria.append((item_id, limit))
+        points[item_id] = value
+    check(points and annotations.finite(score.get("score")), name + " 机评总分或分项缺失。")
+    reference = dict(version=ref["scorer_version"], score=score["score"], passed=passed,
+                     points=points, scorer_sha256=ref["scorer_sha256"])
+    return reference, criteria, legacy_missing
+
+
 def validate(pkg, root, session, name, payload):
     check(payload["root"] == root, "题目不符。")
     folder = VALIDATION + payload["stamp"] + "/"
@@ -179,18 +218,26 @@ def validate(pkg, root, session, name, payload):
     check(paper["trial"] == paper["name"] == ref["trial_id"] == name
           and all(paper[k] == ref[k] for k in ("model", "job", "board_sha256", "score_sha256"))
           and [b["sha256"] for b in paper["boards"]] == [ref["board_sha256"]], name + " 答卷身份不符。")
-    reference = dict(version=ref["scorer_version"], score=score["score"], passed=score["passed"],
-                     points={k:v["score"] for k,v in score["items"].items()}, scorer_sha256=ref["scorer_sha256"])
-    check(paper["at_label"] == reference, name + " 标注时的评分依据与发卷记录不符。")
+    reference, criteria, legacy_missing = machine_basis(score, ref, name)
+    captured = paper["at_label"]
+    # Earlier pages emitted null for the top-level accepted flag. Restore only that
+    # machine field from the bound score.json. Expert decisions live in record.
+    restore_flag = legacy_missing and isinstance(captured, dict) and captured.get("passed", False) is None
+    if restore_flag:
+        captured["passed"] = reference["passed"]
+    check(captured == reference and captured["passed"] is reference["passed"],
+          name + " 标注时的评分依据与发卷记录不符。")
     record = paper["record"]
     check(paper["summary"]["complete"] is True and not record.get("custom")
-          and [(r["id"], r["limit"]) for r in paper["criteria"]] == [(k, v["max"]) for k,v in score["items"].items()],
+          and [(r["id"], r["limit"]) for r in paper["criteria"]] == criteria,
           name + " 分数未填齐或评分标准有变动。")
     label = annotations.label(paper, folder + "原始标注.json")
     photos = [pic["src"] for item in record["items"] for pic in item["photos"]]
     images = {folder + f"images/board-{i:03}.png":src for i,src in enumerate(photos, 1)}
     check(images == {k:v for k,v in payload["files"].items() if k.startswith(folder + "images/")},
           name + " 截图与原始标注不符。")
+    if restore_flag:
+        payload["files"][folder + "原始标注.json"] = json.dumps(data, ensure_ascii=False, indent=2)
     return paper, label
 
 
@@ -220,16 +267,105 @@ def cell(text):
 
 
 
+RETURN_V1 = "pcb-review-return/1"
+RETURN_V2 = "pcb-review-return/2"
+RETURN_INDEX = "回传清单.json"
+
+
+def write_return(archive, ticket, papers):
+    """Write the same task-relative files as the local grader, one version per trial."""
+    records = {}
+    seen = set()
+    for trial, payload in papers:
+        check(trial not in records, "回传试次重复 " + trial)
+        root = payload["root"]
+        check(root.startswith("tasks/") and root.endswith("/"), "标注目录与委托不符。")
+        stamp = payload["stamp"]
+        hashes = {}
+        for path, content in export_files(payload, {root}).items():
+            safe_name(path)
+            check(path not in seen, "标注版本目录重复，请重新提交 " + trial)
+            seen.add(path)
+            # Old submissions contain plain UTF-8. Add the BOM before hashing.
+            if path.endswith(".csv") and not content.startswith(codecs.BOM_UTF8):
+                content = codecs.BOM_UTF8 + content
+            archive.writestr(path, content)
+            hashes[path[len(root):]] = sha(content)
+        records[trial] = dict(root=root, stamp=stamp, config=payload["config"], sha256=hashes)
+    check(records, "没有可回传的答卷")
+    plan = dict(format=RETURN_V2, batch=ticket, trials=list(records), records=records)
+    archive.writestr(RETURN_INDEX, compact(plan))
+
+
+def return_index(archive):
+    """Reject missing, duplicate and unrelated members before importing any paper."""
+    names = archive.namelist()
+    check(RETURN_INDEX in names, "请选择评分台导出的回传 ZIP。")
+    check(sum(f.file_size for f in archive.infolist()) <= 1024**3, "回传内容过大，请分卷提交。")
+    plan = json.loads(archive.read(RETURN_INDEX))
+    check(isinstance(plan, dict) and plan.get("format") in (RETURN_V1, RETURN_V2)
+          and re.fullmatch("[0-9a-f]{64}", plan.get("batch", "")), "回传清单格式或批次无效。")
+    trials = plan.get("trials")
+    check(isinstance(trials, list) and trials and all(isinstance(t, str) and re.fullmatch(r"[\w.-]+", t) for t in trials)
+          and len(set(trials)) == len(trials), "回传试次有空缺、重复或名称错误。")
+    expected = [RETURN_INDEX]
+    if plan["format"] == RETURN_V1:
+        expected.extend(t + ".json" for t in trials)
+    else:
+        records = plan.get("records")
+        check(isinstance(records, dict) and set(records) == set(trials), "回传试次与版本索引不符。")
+        for trial, record in records.items():
+            check(isinstance(record, dict) and isinstance(record.get("sha256"), dict)
+                  and isinstance(record.get("root"), str) and isinstance(record.get("stamp"), str)
+                  and isinstance(record.get("config"), str), trial + " 版本索引无效。")
+            root, stamp = record["root"], record["stamp"]
+            check(root.startswith("tasks/") and root.endswith("/") and re.fullmatch(STAMP, stamp),
+                  trial + " 标注目录无效。")
+            prefix = VALIDATION + stamp + "/"
+            hashes = record["sha256"]
+            check(all(prefix + file in hashes for file in ("原始标注.json", "专家评述.md", "评分对照.csv")),
+                  trial + " 缺少原件、评述或对照表。")
+            for path in hashes:
+                match = OUTPUT.fullmatch(path)
+                check(match and stamp in match.groups(), trial + " 标注路径与版本不符。")
+                expected.append(safe_name(root + path))
+    check(len(names) == len(set(names)) and sorted(names) == sorted(expected), "回传文件多余、重复或缺失。")
+    return plan
+
+
+def needs_return_upgrade(archive, plan):
+    if plan["format"] == RETURN_V1:
+        return True
+    for name in archive.namelist():
+        if name.endswith(".csv"):
+            with archive.open(name) as source:
+                if source.read(len(codecs.BOM_UTF8)) != codecs.BOM_UTF8:
+                    return True
+    return False
+
+
+def return_payload(archive, plan, trial):
+    if plan["format"] == RETURN_V1:
+        return json.loads(archive.read(trial + ".json"))
+    record = plan["records"][trial]
+    files = {}
+    for path, checksum in record["sha256"].items():
+        content = archive.read(record["root"] + path)
+        check(sha(content) == checksum, trial + " 文件摘要不符 " + path)
+        if path.endswith(".png"):
+            files[path] = "data:image/png;base64," + base64.b64encode(content).decode("ascii")
+        else:
+            files[path] = content.decode("utf-8")
+    return dict(root=record["root"], stamp=record["stamp"], config=record["config"],
+                dir=VALIDATION + record["stamp"] + "/", files=files)
+
+
 def receive(path, output, source=None):
     check(path.stat().st_size <= 1024**3, "回传包超过 1 GB，请分卷导出。")
     digest = describe_file(path, path.name)["sha256"]
     with zipfile.ZipFile(path) as archive, staging_directory(working_path(output)) as stage:
-        check("回传清单.json" in archive.namelist(), "请选择网页「导出回传 ZIP」生成的文件。")
-        check(sum(f.file_size for f in archive.infolist()) <= 1024**3, "回传内容过大，请分卷导出。")
-        plan = json.loads(archive.read("回传清单.json"))
+        plan = return_index(archive)
         ticket = plan["batch"]
-        check(plan["format"] == "pcb-review-return/1" and re.fullmatch("[0-9a-f]{64}", ticket),
-              "回传清单格式或批次无效。")
         # 回传 ZIP 仅能提供批次摘要。源路径来自本机的底稿目录或发卷人指定的原件。
         origin = source or (working_path(output) / "发卷底稿" / ticket)
         check(origin.exists(), "找不到对应底稿，请核对交接目录，或用 --source 指定原发卷材料。")
@@ -241,26 +377,23 @@ def receive(path, output, source=None):
             check(source and source.suffix.lower() == ".zip" and (stage / "source.zip").is_file()
                   and describe_file(stage / "source.zip", "source")["sha256"] == ticket, "回传批次与底稿不符。")
         trials = plan["trials"]
-        check(trials and len(set(trials)) == len(trials) and set(trials) <= set(session["available"]),
-              "回传清单有空缺、重复卷或未委托的答卷。")
-        check(sorted(archive.namelist()) == sorted(["回传清单.json"] + [n+".json" for n in trials]),
-              "回传文件多余、重复或缺失。")
+        check(set(trials) <= set(session["available"]), "回传清单含未委托的答卷。")
         target = output / "收卷结果" / (batch_label(session) + "_" + digest[:12])
         summary = []
         notes = {}
         folder = result / "专家标注原文"
         folder.mkdir()
         for name in trials:
-            payload = json.loads(archive.read(name + ".json"))
+            payload = return_payload(archive, plan, name)
             paper, label = validate(pkg, root, session, name, payload)
             pkg.save(dict(payload, revision=pkg.revision))
             notes[name] = extract_notes(folder, pkg, root, paper, label)
             record = paper["record"]
             if not summary:
                 columns = [c for r in paper["criteria"] for c in (r["id"] + " 分数", r["id"] + " 评语")]
-                summary.append(["答卷", "人工总分", "整卷评语", "工程验收", *columns, "截图数", "原始标注"])
+                summary.append(["答卷", "人工总分", "整卷评语", "专家工程验收", *columns, "截图数", "原始标注"])
             check(list(notes[name]["items"]) == list(next(iter(notes.values()))["items"]), "同题评分项顺序不一致。")
-            passed = {True:"通过", False:"未通过", None:"未判定"}[record.get("passed")]
+            passed = {True:"合格", False:"历史记录待复核", None:"未判定"}[record.get("passed")]
             details = [c for item in record["items"] for c in (item["value"], item["note"])]
             count = sum(len(item["photos"]) for item in record["items"])
             summary.append([name, label["human"], record["overall"], passed, *details, count,
@@ -269,6 +402,8 @@ def receive(path, output, source=None):
         (folder / "专家标注.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         with (result / "评分汇总.csv").open("w", encoding="utf-8-sig", newline="") as file:
             csv.writer(file).writerows([cell(v) for v in row] for row in summary)
+        review_output(folder / "专家标注.json")
+        review_output(result / "评分汇总.csv")
         check(describe_file(path, path.name)["sha256"] == digest, "提取期间 ZIP 发生变化，请重试。")
         target.parent.mkdir(exist_ok=True)
         if target.exists():

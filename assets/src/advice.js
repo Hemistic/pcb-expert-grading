@@ -20,7 +20,18 @@ function integerEntries(rows,entries,target) {
   return rounded;
 }
 
-function quickProposal(t,p,guide) {
+// Older reference cards can include a separate verdict after the scoring rationale.
+// Preserve usable facts for sentence selection without changing the source card.
+function referenceComment(text) {
+  if(!acceptanceConflict(text)) return text;
+  const parts=text.trim().replace(/[。！!?？]+$/u,"").split(/(?<=[，,。；;！？])/u);
+  if(!acceptanceConflict(parts.pop())) return "";
+  const facts=parts.join("").replace(/[，,；;]$/u,"。");
+  if(acceptanceConflict(facts) || (facts.match(/[㐀-䶿一-鿿]/gu)||[]).length<50) return "";
+  return facts;
+}
+
+function quickProposal(t,p) {
   const card=matchedAdvice(t,p);
   if(!card) return null;
   const rows=rules(p),max=sum(rows.map(r=>r.limit));
@@ -30,12 +41,15 @@ function quickProposal(t,p,guide) {
     entries.every((item,i)=>item&&Number.isFinite(item.score)&&item.score>=0&&
       item.score<=rows[i].limit&&validText(item.note));
   if(!complete||!validText(card.overall)||!validText(card.evidence))
-    return {problem:"快审分项与本卷不一致，请重新核对。"};
+    return {problem:"参考分项与本卷不一致，请重新核对。"};
+  const comments=[card.overall,card.evidence,card.override,...entries.map(item=>item.note)];
+  if(comments.some(text=>typeof text==="string"&&unrelatedText(text)))
+    return {problem:"参考文字需复核，请先按题面与实板评分。"};
   const subtotal=sum(entries.map(item=>item.score));
   const adjusted=Math.abs(subtotal-card.total)>=.000051;
   if(!Number.isFinite(card.total)||card.total<0||card.total>max||!max||
      adjusted&&(!validText(card.override)||card.total>subtotal)) {
-    return {problem:"快审总分与分项不符，请复核整卷计分依据。"};
+    return {problem:"参考总分与分项不符，请复核整卷计分依据。"};
   }
   const bound=p.max/20;
   const comparable=Number.isFinite(p.original)&&p.original>=0&&p.original<=p.max&&
@@ -48,15 +62,6 @@ function quickProposal(t,p,guide) {
     target=target>subtotal?Math.floor(subtotal):Math.ceil(subtotal);
   }
   const rounded=integerEntries(rows,entries,target);
-  const second=rows.findIndex(row=>/^S2$/i.test(row.id));
-  if(second>=0&&rounded[second].score===0) {
-    const part=(guide||reviewGuide(p)).parts[second];
-    const first=rows.findIndex(row=>/^S1$/i.test(row.id));
-    if(first>=0&&part.blocked===rows[first].id&&!/S1\b/i.test(rounded[second].note)) {
-      const cause=rows[first].original<rows[first].limit?"S1 未满分":"S1 的前置检查未通过";
-      rounded[second].note=cause+"，S2 暂不计分。"+rounded[first].note;
-    }
-  }
   const points=sum(rounded.map(item=>item.score));
   const total=adjusted?Math.min(points,Math.floor(card.total)):points;
   const allowed=originalAllowed&&inRange(total);
@@ -67,7 +72,9 @@ function quickProposal(t,p,guide) {
     else if(total===p.original) status="与机评同分";
     else status=(total>p.original?"高于":"低于")+"机评，分差在满分的 5% 以内";
   }
-  return {entries:rounded,total,adjusted,allowed,status,overall:card.overall,override:card.override,evidence:card.evidence};
+  for(const entry of rounded) entry.note=referenceComment(entry.note);
+  const overall=referenceComment(card.overall);
+  return {entries:rounded,total,adjusted,allowed,status,overall,override:card.override,evidence:card.evidence};
 }
 
 function adviceHeader(proposal,guide) {
@@ -78,25 +85,19 @@ function adviceHeader(proposal,guide) {
     <div class="row wrap"><b>${heading} ${fmt(proposal.total)}</b>
       <span class="${proposal.allowed?"muted":"warn"}">${escapeHTML(proposal.status)}</span>
       ${proposal.allowed?'<span class="grow"></span><button class="primary" data-accept="all">一键采用评分</button>':""}</div>
-    <p>${escapeHTML(guide.summary)}</p>
     ${proposal.override?`<p class="warn">${escapeHTML(proposal.override)}</p>`:""}
-    <details><summary>快审核查依据</summary><p>${escapeHTML(proposal.evidence)}</p></details>
+    ${!proposal.overall||proposal.entries.some(row=>!row.note)?'<p class="warn">部分参考评语涉及整板验收结论，请核对后更新。</p>':""}
+    <details><summary>核查依据</summary><p>${escapeHTML(guide.summary)}</p><p>${escapeHTML(proposal.evidence)}</p></details>
     <small>分项评语和终评仅供参考，请核对板图后用自己的话填写。</small>
     </div>`;
 }
 
 function overallReference(text) {
-  const parts=text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-  // Earlier packets have a single free-form comment.
-  if(parts.length!==2) return `<div class="adviceLine"><b>终评参考</b><p>${escapeHTML(text)}</p></div>`;
-  return `<div class="adviceLine overallReference" role="group" aria-label="终评参考">
-    <div><b>评分标准是否合理</b><p>${escapeHTML(parts[0])}</p></div>
-    <div><b>板上走线质量</b><p>${escapeHTML(parts[1])}</p></div>
-  </div>`;
+  return '<div class="adviceLine"><b>终评参考</b><p>'+escapeHTML(text)+'</p></div>';
 }
 
 function adviceLine(proposal,i) {
-  if(!proposal?.entries) return "";
+  if(!proposal?.entries?.[i].note) return "";
   return `<div class="adviceLine"><b>评语参考</b><p>${escapeHTML(proposal.entries[i].note)}</p></div>`;
 }
 
@@ -121,7 +122,53 @@ function advicePlan(p,proposal,scope) {
   return {indices,adjust,conflict};
 }
 
+function bindReferenceSelection(){
+  for(const line of $("sheet").querySelectorAll(".adviceLine")){
+    const target=line.closest("article.item")?.querySelector(".edit textarea")||$("overall");
+    const text=line.querySelector("p").textContent;
+    const sentences=text.match(/[^。！？!?]+[。！？!?]*/gu)||[text];
+    const pick=document.createElement("button");
+    pick.type="button";
+    pick.className="pickNote link";
+    pick.textContent="选取句子";
+    line.querySelector("b").after(pick);
+    pick.onclick=()=>{
+      if(target.disabled) return;
+      const options=sentences.map((sentence,index)=>
+        '<label><input type="checkbox" value="'+index+'"><span>'+escapeHTML(sentence)+'</span></label>').join("");
+      dialog("选取参考评语",'<div class="stack pickSentences">'+options+
+        '<label for="pickedNote">可编辑选中的内容，确认后追加到当前评语。</label>'+
+        '<textarea id="pickedNote" rows="4"></textarea>'+
+        '<button class="primary" id="insertNote">追加到评语</button></div>');
+      const preview=$("pickedNote");
+      const insert=$("insertNote");
+      const checks=[...$("modal").querySelectorAll(".pickSentences input")];
+      const refresh=()=>{
+        insert.disabled=!preview.value.trim()||target.disabled||!target.isConnected;
+      };
+      for(const check of checks) check.onchange=()=>{
+        preview.value=checks.filter(c=>c.checked).map(c=>sentences[Number(c.value)]).join("");
+        refresh();
+      };
+      preview.oninput=refresh;
+      insert.onclick=()=>{
+        if(target.disabled||!target.isConnected||!preview.value.trim()) return;
+        if(sameReference(target.value+preview.value.trim(),text)){
+          tell("请选取相关句子，或编辑后再追加。");
+          return;
+        }
+        target.value+=preview.value.trim();
+        target.dispatchEvent(new Event("input",{bubbles:true}));
+        closeDialog();
+        target.focus();
+      };
+      refresh();
+    };
+  }
+}
+
 function bindAdvice(proposal) {
+  if(proposal?.entries) bindReferenceSelection();
   if(!proposal?.allowed) return;
   const owner=paper,buttons=$("sheet").querySelectorAll("[data-accept]");
   const fields=$("sheet").querySelectorAll(".score");
