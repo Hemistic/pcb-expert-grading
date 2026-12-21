@@ -76,7 +76,6 @@ function confirmReturns() {
     dialog("逐卷确认　" + position + " / " + selected.length, `<div class="savePlan">
       <div><h3>${escapeHTML(batch.label)}　${escapeHTML(p.name)}</h3>
       <p>${escapeHTML(task.title)}　人工分 ${total.complete ? total.total + " / " + total.max : "未完成"}</p>
-      ${payload ? "<p>专家工程验收　" + expertAcceptance(p,total) + "</p>" : ""}
       <div class="outPath">${escapeHTML(p.boards.map(b => b.path).join("、"))}</div></div>
       <section>${p.record.items.map((item,i) => "<b>" + escapeHTML(p.rows[i].id) + "　" + escapeHTML(item.value || "—") + "</b>").join("　　")}
       <p style="white-space:pre-wrap">${escapeHTML(p.record.overall)}</p>

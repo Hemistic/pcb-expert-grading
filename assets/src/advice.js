@@ -20,17 +20,6 @@ function integerEntries(rows,entries,target) {
   return rounded;
 }
 
-// Older reference cards can include a separate verdict after the scoring rationale.
-// Preserve usable facts for sentence selection without changing the source card.
-function referenceComment(text) {
-  if(!acceptanceConflict(text)) return text;
-  const parts=text.trim().replace(/[。！!?？]+$/u,"").split(/(?<=[，,。；;！？])/u);
-  if(!acceptanceConflict(parts.pop())) return "";
-  const facts=parts.join("").replace(/[，,；;]$/u,"。");
-  if(acceptanceConflict(facts) || (facts.match(/[㐀-䶿一-鿿]/gu)||[]).length<50) return "";
-  return facts;
-}
-
 function quickProposal(t,p) {
   const card=matchedAdvice(t,p);
   if(!card) return null;
@@ -72,8 +61,7 @@ function quickProposal(t,p) {
     else if(total===p.original) status="与机评同分";
     else status=(total>p.original?"高于":"低于")+"机评，分差在满分的 5% 以内";
   }
-  for(const entry of rounded) entry.note=referenceComment(entry.note);
-  const overall=referenceComment(card.overall);
+  const overall=card.overall;
   return {entries:rounded,total,adjusted,allowed,status,overall,override:card.override,evidence:card.evidence};
 }
 
@@ -86,7 +74,6 @@ function adviceHeader(proposal,guide) {
       <span class="${proposal.allowed?"muted":"warn"}">${escapeHTML(proposal.status)}</span>
       ${proposal.allowed?'<span class="grow"></span><button class="primary" data-accept="all">一键采用评分</button>':""}</div>
     ${proposal.override?`<p class="warn">${escapeHTML(proposal.override)}</p>`:""}
-    ${!proposal.overall||proposal.entries.some(row=>!row.note)?'<p class="warn">部分参考评语涉及整板验收结论，请核对后更新。</p>':""}
     <details><summary>核查依据</summary><p>${escapeHTML(guide.summary)}</p><p>${escapeHTML(proposal.evidence)}</p></details>
     <small>分项评语和终评仅供参考，请核对板图后用自己的话填写。</small>
     </div>`;

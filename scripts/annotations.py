@@ -49,8 +49,6 @@ def label(paper, original):
     check(math.isclose(human, total, rel_tol=0, abs_tol=1e-10), name + " 人工总分与原始填写不符")
     row = dict(id=name, original=original, board_sha256=board, human=human, human_points=points,
                at_label=old, reason=record["overall"].strip())
-    if type(record.get("passed")) is bool:
-        row["human_passed"] = record["passed"]
     return row
 
 
@@ -116,7 +114,6 @@ def assemble(original, work, expected):
         check(name in roster, "缺少实卷登记 " + name)
         for field in ("model", "job"):
             check(not paper.get(field) or paper[field] == roster[name][field], name + " 模型或作业编号不符")
-        check(paper["record"].get("passed") is True, name + " 缺少专家工程验收合格记录，请复核后提交新版")
         labels[name] = label(paper, relative)
     check(labels, "没有与应标清单匹配的完整专家评分")
     subjective = []
@@ -159,6 +156,8 @@ def assemble(original, work, expected):
                 if row["id"] in labels:
                     check(row["original"] == relative, "这份原件已被后续标注取代，请核对最新版本")
             return task, previous
+        for row in retained:
+            row.pop("human_passed", None)
         result["labels"].extend(retained)
         result["subjective"].extend(r for r in previous.get("subjective", []) if r["id"] not in labels)
         for path, value in previous["originals"].items():

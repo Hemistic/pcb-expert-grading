@@ -156,33 +156,11 @@ function paintSheet() {
     </article>`;
   }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
     ${proposal?.overall?overallReference(proposal.overall):""}
-    <label for="overall">总评写一段，说明完成情况和给分依据。验收结论见下方专栏。</label>
+    <label for="overall">总评写一段，说明完成情况和给分依据。</label>
     <textarea id="overall" rows="3" placeholder="哪些工作已经完成？哪一个问题最影响这块板的得分？">${escapeHTML(paper.record.overall)}</textarea>
     <small class="warn" id="repeatedNote" hidden></small>
-    <div class="row wrap"><label for="expertPass">专家工程验收</label>
-      ${paper.record.passed===false
-        ? '<select id="expertPass"><option value="">历史记录待复核</option><option value="yes">确认合格</option></select>'
-        : '<output class="accent" id="expertPass">合格</output>'}</div>
     <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
       <small class="grow">留空按分项合计，全部填完后生效</small><button id="next" class="primary">下一卷 ${icon("arrow")}</button></div></section>`;
-  if(paper.record.passed===false) {
-    $("expertPass").onchange=e=>{
-      if(e.target.value!=="yes") return;
-      paper.record.passed=true;
-      e.target.disabled=true;
-      save();
-    };
-  }
-  for(const field of $("sheet").querySelectorAll(".edit textarea, #overall")) {
-    const warning=document.createElement("small");
-    warning.className="warn";
-    warning.textContent="请保留具体问题和给分依据，核对与专家工程验收冲突的表述。";
-    const anchor=field.closest(".edit")||field;
-    anchor.after(warning);
-    const check=()=>{warning.hidden=!acceptanceConflict(field.value)};
-    field.addEventListener("input",check);
-    check();
-  }
   $("sheet").querySelectorAll("article").forEach((el,i)=>{
     const r=rows[i],item=paper.record.items[i];
     const input=el.querySelector(".score"),note=el.querySelector("textarea");

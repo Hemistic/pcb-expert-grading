@@ -409,13 +409,12 @@ def rework(client,args):
     try:
         for paper in data["papers"]:
             items = {k:v.strip() for k,v in paper["items"].items() if v.strip()}
-            overall,acceptance = paper["overall"].strip(),paper["acceptance"].strip()
-            if acceptance:
-                check_text("工程验收" + acceptance, paper["trial"] + " · 工程验收")
+            paper.pop("acceptance", None)  # Accept an older rework template.
+            overall = paper["overall"].strip()
             for field, text in [*items.items(), ("总评", overall)]:
                 check_text(text, paper["trial"] + " · " + field)
-            if items or overall or acceptance:
-                expected.append(dict(paper,items=items,overall=overall,acceptance=acceptance))
+            if items or overall:
+                expected.append(dict(paper,items=items,overall=overall))
     except (KeyError,AttributeError,TypeError) as exc:
         raise ValueError("返修模板的分卷字段无效") from exc
     if args.close and expected:
@@ -429,7 +428,7 @@ def rework(client,args):
             or receipt["revision"]!=state["revision"] or state["papers"]!=expected
             or packet["claim"]["rework"]!=state):
         raise ValueError("返修回读不一致，请运行 rework-status 核对当前版本")
-    count = sum(len(p["items"])+bool(p["overall"])+bool(p["acceptance"]) for p in expected)
+    count = sum(len(p["items"])+bool(p["overall"]) for p in expected)
     return dict(batch=args.batch,reviewer=state["reviewer"],revision=state["revision"],
                 papers=len(expected),notes=count,returned=len(state["returned"]),verified=True)
 

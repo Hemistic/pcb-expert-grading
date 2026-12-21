@@ -3,6 +3,7 @@ import argparse
 import base64
 import codecs
 import csv
+import io
 import json
 import os
 from pathlib import Path
@@ -145,7 +146,7 @@ def send(path, output):
 
 1. 先解压，用新版 Edge 或 Chrome 打开评分 HTML。无需联网或安装软件。
 2. 左侧切卷，每项用一段话说明完成情况和给分依据。可用「截取板图」附图。
-3. 总评只写一段，说明完成情况和给分依据。专家工程验收统一记为合格，评语只写具体事实和得分影响。换电脑续评时，可在「报告与备份」导出完整评分 JSON。
+3. 总评只写一段，说明完成情况和给分依据。有分差时说明原因。换电脑续评时，可在「报告与备份」导出完整评分 JSON。
 4. 点右上角「导出回传 ZIP」，逐卷确认，核对卷数后点「下载回传 ZIP」。请把文件名含「回传」的 ZIP 发回。
 """
         out = stage / "send.zip"
@@ -221,7 +222,7 @@ def validate(pkg, root, session, name, payload):
     reference, criteria, legacy_missing = machine_basis(score, ref, name)
     captured = paper["at_label"]
     # Earlier pages emitted null for the top-level accepted flag. Restore only that
-    # machine field from the bound score.json. Expert decisions live in record.
+    # machine field from the bound score.json.
     restore_flag = legacy_missing and isinstance(captured, dict) and captured.get("passed", False) is None
     if restore_flag:
         captured["passed"] = reference["passed"]
@@ -272,6 +273,27 @@ RETURN_V2 = "pcb-review-return/2"
 RETURN_INDEX = "回传清单.json"
 
 
+def display_files(name, content):
+    """Omit the retired column in new exports, keeping the submitted JSON byte-exact."""
+    if name.endswith("专家评述.md"):
+        text = content.decode("utf-8")
+        return re.sub(r"(?m)^专家工程验收　(?:通过|未通过|合格|不合格|未判定|历史记录待复核)\r?$(?:\n\r?\n)?",
+                      "", text).encode("utf-8")
+    if not name.endswith(".csv"):
+        return content
+    summary = name.endswith("评分汇总.csv")
+    rows = list(csv.reader(io.StringIO(content.decode("utf-8-sig"), newline="")))
+    retired = ("专家工程验收", "工程验收") if summary else ("专家工程验收",)
+    if rows and any(title in rows[0] for title in retired):
+        check(all(len(row) == len(rows[0]) for row in rows), "评分表列数不一致。")
+        keep = [i for i, title in enumerate(rows[0]) if title not in retired]
+        output = io.StringIO(newline="")
+        writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL if summary else csv.QUOTE_ALL)
+        writer.writerows([row[i] for i in keep] for row in rows)
+        return output.getvalue().encode("utf-8-sig")
+    return content if content.startswith(codecs.BOM_UTF8) else codecs.BOM_UTF8 + content
+
+
 def write_return(archive, ticket, papers):
     """Write the same task-relative files as the local grader, one version per trial."""
     records = {}
@@ -286,9 +308,7 @@ def write_return(archive, ticket, papers):
             safe_name(path)
             check(path not in seen, "标注版本目录重复，请重新提交 " + trial)
             seen.add(path)
-            # Old submissions contain plain UTF-8. Add the BOM before hashing.
-            if path.endswith(".csv") and not content.startswith(codecs.BOM_UTF8):
-                content = codecs.BOM_UTF8 + content
+            content = display_files(path, content)
             archive.writestr(path, content)
             hashes[path[len(root):]] = sha(content)
         records[trial] = dict(root=root, stamp=stamp, config=payload["config"], sha256=hashes)
@@ -337,10 +357,10 @@ def needs_return_upgrade(archive, plan):
     if plan["format"] == RETURN_V1:
         return True
     for name in archive.namelist():
-        if name.endswith(".csv"):
-            with archive.open(name) as source:
-                if source.read(len(codecs.BOM_UTF8)) != codecs.BOM_UTF8:
-                    return True
+        if name.endswith((".csv", "专家评述.md")):
+            content = archive.read(name)
+            if display_files(name, content) != content:
+                return True
     return False
 
 
@@ -391,12 +411,11 @@ def receive(path, output, source=None):
             record = paper["record"]
             if not summary:
                 columns = [c for r in paper["criteria"] for c in (r["id"] + " 分数", r["id"] + " 评语")]
-                summary.append(["答卷", "人工总分", "整卷评语", "专家工程验收", *columns, "截图数", "原始标注"])
+                summary.append(["答卷", "人工总分", "整卷评语", *columns, "截图数", "原始标注"])
             check(list(notes[name]["items"]) == list(next(iter(notes.values()))["items"]), "同题评分项顺序不一致。")
-            passed = {True:"合格", False:"历史记录待复核", None:"未判定"}[record.get("passed")]
             details = [c for item in record["items"] for c in (item["value"], item["note"])]
             count = sum(len(item["photos"]) for item in record["items"])
-            summary.append([name, label["human"], record["overall"], passed, *details, count,
+            summary.append([name, label["human"], record["overall"], *details, count,
                             "review-desk/" + root + label["original"]])
         check(initial == binding(pkg, [root])["digest"], "原始材料的摘要有变化，已停止收卷。")
         (folder / "专家标注.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -407,7 +426,8 @@ def receive(path, output, source=None):
         check(describe_file(path, path.name)["sha256"] == digest, "提取期间 ZIP 发生变化，请重试。")
         target.parent.mkdir(exist_ok=True)
         if target.exists():
-            check((target / "评分汇总.csv").read_bytes() == (result / "评分汇总.csv").read_bytes()
+            prior = display_files("评分汇总.csv", (target / "评分汇总.csv").read_bytes())
+            check(prior == (result / "评分汇总.csv").read_bytes()
                   and all((target / folder.name / f.name).read_bytes() == f.read_bytes() for f in folder.iterdir())
                   and binding(Package(target / "review-desk"), [root])["digest"] == initial
                   and (target / "review-desk" / MANIFEST).read_bytes() == pkg.read(MANIFEST),

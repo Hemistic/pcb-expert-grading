@@ -397,13 +397,6 @@ dialog.image{width:95vw}
 (?:根据|按(?:照)?|基于)\s*(?:你|您|用户)(?:的|提供|给出|上传|要求|指定)|(?:以下|下面)(?:是|为)(?:我|您|你|本次|本卷|该卷|为你|为您)*(?:的)?(?:评分|评语|标注|分析结果)|如(?:果)?(?:有|你|您)?需要.{0,12}我(?:还)?可以
 (?:generated|written|reviewed|graded|assisted)\s+by\s+(?:an?\s+)?(?:model|assistant|bot)|as\s+an?\s+(?:language\s+model|assistant)|harbor\s+reward|record\.assisted|(?:纯|全程|完全)人工(?:标注|评分|评阅)|(?:本卷|本次)(?:由|为)人工(?:独立)?(?:标注|评分|评阅)
 </script>
-<script type="text/plain" id="expertAcceptanceRules">
-(?:未能?|没(?:有|能)?|不(?:能|予|再)?|无法|难以|未予)(?:通过|满足|符合|达到?)(?:整板|整机|全板|整体)?的?工程验收
-(?:工程验收|整板验收|整机验收|整体验收|验收(?:结论|结果|判定|状态))(?:结论|结果|判定|状态)?(?::|为|是|判定为|判为|仍|暂){0,3}(?:不合格|未通过|没通过|不通过|未达标|未过|失败|拒收|未满足|不达标)
-(?:整板|整块板子?|整机|全板|该板|本板|此板|终板|板子|这块板子?|整卷|(?:该|本|此|整块)?PCB)(?:整体|经复核|因此|仍然?|最终|已|应|暂|也|将|被|判定为|判为|视为|认定为|结论为|予以|必须|的|[:,]){0,4}(?:不合格|拒收|无法放行|不予放行|(?:不(?:能|予|再)?|未能?|没(?:有|能)?|无法|难以)(?:算|视为)?(?:通过|满足|符合|达到?|具备)?(?:工程)?验收|验收(?:不合格|失败|未通过|不通过)|(?:未通过|不通过|未达标|不达标|(?:不|未)(?:符合|满足|达到)要求)(?=[。！？，；!?,;]|$))
-(?:无法|不予|不能|未能|没有|未|没)(?:通过)?(?:整板|整机|整体)(?:工程)?验收
-(?:^|[。！？!?,，;；:]|工程上)(?:因此|所以|故)?(?:不合格|拒收|验收(?:未通过|不通过|不合格|失败)|(?:无法|不能|未能|没有|没|未|不予|不)(?:通过)?(?:工程)?验收)(?=[。！？!?,，;；]|$)
-</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -480,7 +473,6 @@ function languageRules(id) {
   return new RegExp($(id).textContent.trim().split(/\r?\n/).join("|"),"iu");
 }
 const reviewLanguage=languageRules("reviewLanguageRules");
-const acceptanceRules=languageRules("expertAcceptanceRules");
 
 function visibleText(text) {
   return text.replace(/data:image\/png;base64,[a-zA-Z0-9+/=]+/g,"")
@@ -492,15 +484,8 @@ function unrelatedText(text) {
   return reviewLanguage.test(visibleText(text));
 }
 
-function acceptanceConflict(text) {
-  return acceptanceRules.test(visibleText(text).replace(/\s+/g,""));
-}
-
 function checkedText(text,where) {
   const visible=visibleText(text);
-  if(acceptanceRules.test(visible.replace(/\s+/g,""))) {
-    throw Error(where+" 与专家工程验收结论冲突。请保留实测问题和评分依据，核对整板验收措辞。");
-  }
   if(reviewLanguage.test(visible)) {
     throw Error(where+" 含填写过程或与工程判断无关的表述。请核对原文，只保留板上事实、评分依据和处置意见。");
   }
@@ -2128,17 +2113,6 @@ function integerEntries(rows,entries,target) {
   return rounded;
 }
 
-// Older reference cards can include a separate verdict after the scoring rationale.
-// Preserve usable facts for sentence selection without changing the source card.
-function referenceComment(text) {
-  if(!acceptanceConflict(text)) return text;
-  const parts=text.trim().replace(/[。！!?？]+$/u,"").split(/(?<=[，,。；;！？])/u);
-  if(!acceptanceConflict(parts.pop())) return "";
-  const facts=parts.join("").replace(/[，,；;]$/u,"。");
-  if(acceptanceConflict(facts) || (facts.match(/[㐀-䶿一-鿿]/gu)||[]).length<50) return "";
-  return facts;
-}
-
 function quickProposal(t,p) {
   const card=matchedAdvice(t,p);
   if(!card) return null;
@@ -2180,8 +2154,7 @@ function quickProposal(t,p) {
     else if(total===p.original) status="与机评同分";
     else status=(total>p.original?"高于":"低于")+"机评，分差在满分的 5% 以内";
   }
-  for(const entry of rounded) entry.note=referenceComment(entry.note);
-  const overall=referenceComment(card.overall);
+  const overall=card.overall;
   return {entries:rounded,total,adjusted,allowed,status,overall,override:card.override,evidence:card.evidence};
 }
 
@@ -2194,7 +2167,6 @@ function adviceHeader(proposal,guide) {
       <span class="${proposal.allowed?"muted":"warn"}">${escapeHTML(proposal.status)}</span>
       ${proposal.allowed?'<span class="grow"></span><button class="primary" data-accept="all">一键采用评分</button>':""}</div>
     ${proposal.override?`<p class="warn">${escapeHTML(proposal.override)}</p>`:""}
-    ${!proposal.overall||proposal.entries.some(row=>!row.note)?'<p class="warn">部分参考评语涉及整板验收结论，请核对后更新。</p>':""}
     <details><summary>核查依据</summary><p>${escapeHTML(guide.summary)}</p><p>${escapeHTML(proposal.evidence)}</p></details>
     <small>分项评语和终评仅供参考，请核对板图后用自己的话填写。</small>
     </div>`;
@@ -2463,33 +2435,11 @@ function paintSheet() {
     </article>`;
   }).join("")+`<section class="box stack"><div class="row wrap"><h3>整卷评语</h3><button class="wholeTemplate link">${icon("edit")}整卷评语模板</button><span class="grow"></span><small id="count"></small><strong id="sum"></strong></div>
     ${proposal?.overall?overallReference(proposal.overall):""}
-    <label for="overall">总评写一段，说明完成情况和给分依据。验收结论见下方专栏。</label>
+    <label for="overall">总评写一段，说明完成情况和给分依据。</label>
     <textarea id="overall" rows="3" placeholder="哪些工作已经完成？哪一个问题最影响这块板的得分？">${escapeHTML(paper.record.overall)}</textarea>
     <small class="warn" id="repeatedNote" hidden></small>
-    <div class="row wrap"><label for="expertPass">专家工程验收</label>
-      ${paper.record.passed===false
-        ? '<select id="expertPass"><option value="">历史记录待复核</option><option value="yes">确认合格</option></select>'
-        : '<output class="accent" id="expertPass">合格</output>'}</div>
     <div class="row wrap"><label for="adjusted">指定最终分</label><input id="adjusted" type="number" min="0" max="${s.max}" step="any" style="width:112px" placeholder="可选" value="${escapeHTML(paper.record.adjusted)}">
       <small class="grow">留空按分项合计，全部填完后生效</small><button id="next" class="primary">下一卷 ${icon("arrow")}</button></div></section>`;
-  if(paper.record.passed===false) {
-    $("expertPass").onchange=e=>{
-      if(e.target.value!=="yes") return;
-      paper.record.passed=true;
-      e.target.disabled=true;
-      save();
-    };
-  }
-  for(const field of $("sheet").querySelectorAll(".edit textarea, #overall")) {
-    const warning=document.createElement("small");
-    warning.className="warn";
-    warning.textContent="请保留具体问题和给分依据，核对与专家工程验收冲突的表述。";
-    const anchor=field.closest(".edit")||field;
-    anchor.after(warning);
-    const check=()=>{warning.hidden=!acceptanceConflict(field.value)};
-    field.addEventListener("input",check);
-    check();
-  }
   $("sheet").querySelectorAll("article").forEach((el,i)=>{
     const r=rows[i],item=paper.record.items[i];
     const input=el.querySelector(".score"),note=el.querySelector("textarea");
@@ -2766,13 +2716,6 @@ function openFiles(current=false) {
 }
 $("docs").onclick=()=>openFiles();
 const mdText=x=>String(x??"").replace(/\\/g,"\\\\").replace(/[<>\[\]*`|_#]/g,c=>"\\"+c).replace(/\r?\n/g,"<br>");
-// A blank paper or a partial draft carries no new expert verdict.
-function expertAcceptance(p,summary) {
-  if(p.blank || !summary.complete || !summary.count) return "";
-  if(p.record.passed===false) throw Error(p.name+" 的历史验收记录须复核，请在整卷评语下方确认后另存新版。");
-  return "合格";
-}
-
 function report(task,external,papers=reportPapers(task)) {
   papers.forEach(checkPaperLanguage);
   const images=[];
@@ -2793,8 +2736,6 @@ function report(task,external,papers=reportPapers(task)) {
       out.push(`| ${mdText(r.title)} | ${fmt(r.limit)} | ${fmt(r.original)} | ${item.value?fmt(num(item.value)):"待评"} | ${mdText(item.note)} |`);
     });
     out.push("","已评小计 "+fmt(s.partial)+" / "+fmt(s.max)+"　最终分 "+(s.complete?fmt(s.total):"待评")+(s.adjusted===null?"":"（指定最终分 "+s.adjusted+"）"),"");
-    const acceptance=expertAcceptance(p,s);
-    if(acceptance) out.push("专家工程验收　"+acceptance,"");
     if(p.record.overall) out.push("整卷评语　"+mdText(p.record.overall),"");
     rules(p).forEach((r,i)=>{
       const item=p.record.items[i];
@@ -2820,11 +2761,11 @@ function csvText(rows) {
   return "\ufeff"+rows.map(row=>row.map(cell).join(",")).join("\r\n");
 }
 function csv() {
-  const data=[["题目","版本","答卷","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语","专家工程验收"]];
+  const data=[["题目","版本","答卷","原分","人工分","满分","人工减原分","已评项","共计项","整卷评语"]];
   for(const p of reportPapers()) {
     checkComment(p.record.overall,p.name+" · 整卷评语");
     const s=stats(p);
-    data.push([task.title,task.version,p.name,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall,expertAcceptance(p,s)]);
+    data.push([task.title,task.version,p.name,p.original,s.total===null?"待评":fmt(s.total),s.max,s.complete&&p.original!==null?+fmt(s.total-p.original):null,s.count,rules(p).length,p.record.overall]);
   }
   return checkedText(csvText(data),"成绩汇总");
 }
@@ -2833,7 +2774,8 @@ function snapshot(task,papers=activePapers(task)) {
     candidate:task.session?.candidate,expected:task.session?.expected,
     papers:papers.map(p=>{
       const summary=stats(p);
-      const record=expertAcceptance(p,summary) ? {...p.record,passed:true} : p.record;
+      const record={...p.record};
+      delete record.passed; // Only strip the legacy field from the new export.
       return {
         name:p.name,fingerprint:p.fingerprint,model:p.run.model,trial:p.run.trial_id||p.name,job:p.run.job,
         board_sha256:p.expected||(p.hashes.length===1?p.hashes[0]:null),score_sha256:p.scoreHash,at_label:labelTime(p,task),
@@ -3221,7 +3163,6 @@ function confirmReturns() {
     dialog("逐卷确认　" + position + " / " + selected.length, `<div class="savePlan">
       <div><h3>${escapeHTML(batch.label)}　${escapeHTML(p.name)}</h3>
       <p>${escapeHTML(task.title)}　人工分 ${total.complete ? total.total + " / " + total.max : "未完成"}</p>
-      ${payload ? "<p>专家工程验收　" + expertAcceptance(p,total) + "</p>" : ""}
       <div class="outPath">${escapeHTML(p.boards.map(b => b.path).join("、"))}</div></div>
       <section>${p.record.items.map((item,i) => "<b>" + escapeHTML(p.rows[i].id) + "　" + escapeHTML(item.value || "—") + "</b>").join("　　")}
       <p style="white-space:pre-wrap">${escapeHTML(p.record.overall)}</p>
@@ -3330,21 +3271,21 @@ function labelTime(p,task) {
 function comparison(task,selected) {
   const items=task.template.length?task.template:task.papers[0].rows;
   const rows=[["试次",...items.map(r=>r.id+" "+r.title+" / "+r.limit),"总分","机评工程通过",
-    "标注时评分版","标注时机评","专家分","人工减机评","分差说明","专家工程验收"]];
-  function add(name,details,total,data,old={},human=null,note="",expert="") {
+    "标注时评分版","标注时机评","专家分","人工减机评","分差说明"]];
+  function add(name,details,total,data,old={},human=null,note="") {
     const points=items.map(item=>details.find(row=>row.id===item.id)?.original);
     const pass=accepted(data);
     rows.push([name,...points,total,pass===null?"":pass?"是":"否",old?.version,old?.score,human,
-      human!==null && total!==null?Number((human-total).toFixed(10)):"",note,expert]);
+      human!==null && total!==null?Number((human-total).toFixed(10)):"",note]);
   }
   if(task.refScore) add("gold",task.template,task.reference.score??task.reference.total,task.reference);
   const s=stats(selected);
   add(selected.run.trial_id||selected.name,selected.rows,selected.original,selected.data,
-      s.complete?labelTime(selected,task):null,s.total,selected.record.overall,expertAcceptance(selected,s));
+      s.complete?labelTime(selected,task):null,s.total,selected.record.overall);
   return checkedText(csvText(rows)+"\r\n","评分对照");
 }
 function wasEdited(p) {
-  return typeof p.record.passed==="boolean" || p.record.overall.trim() || p.record.adjusted!=="" ||
+  return p.record.overall.trim() || p.record.adjusted!=="" ||
     p.record.items.some(x=>x.value!==""||x.note.trim()||x.photos.length||x.vlm);
 }
 // Match Decimal(str(expert)) - Decimal(str(vlm)) in the authoring checker.
@@ -3494,12 +3435,11 @@ function confirmReviews() {
     const score=stats(p);
     const heading=escapeHTML(title(entry))+"　"+escapeHTML(t.title);
     const verdict=score.complete?"人工分 "+fmt(score.total)+" / "+fmt(score.max):"草稿 · 已填 "+score.count+" / "+rules(p).length+" 项";
-    const acceptance=payload&&score.complete?"专家工程验收　"+expertAcceptance(p,score):"";
     const remaining=queue.slice(results.length+1).some(row=>row.t===t);
     const previous=results.at(-1);
     dialog("保存确认单　"+(results.length+1)+" / "+queue.length,
       '<div class="savePlan">'+(previous?'<small>'+escapeHTML(title(queue[results.length-1]))+(previous.path?" 已保存":" 已跳过")+'</small>':"")+
-      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict,acceptance].filter(Boolean).join("　"))+'</p>'+
+      '<div><h3>'+heading+'</h3><p>'+escapeHTML([t.version&&"题目 v"+t.version,t.scorer&&"评分 v"+t.scorer,verdict].filter(Boolean).join("　"))+'</p>'+
       (boards?'<div class="outPath">答卷 PCB　'+escapeHTML(boards)+'</div>':"")+'</div>'+
       (payload?promptFiles(t,payload):"")+'<p id="saveError" role="alert" class="warn">'+escapeHTML(error)+'</p>'+
       '<div class="saveActions row wrap"><button id="endSaving">结束本次保存</button><div class="grow"></div>'+

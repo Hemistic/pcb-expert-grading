@@ -4,7 +4,6 @@ function languageRules(id) {
   return new RegExp($(id).textContent.trim().split(/\r?\n/).join("|"),"iu");
 }
 const reviewLanguage=languageRules("reviewLanguageRules");
-const acceptanceRules=languageRules("expertAcceptanceRules");
 
 function visibleText(text) {
   return text.replace(/data:image\/png;base64,[a-zA-Z0-9+/=]+/g,"")
@@ -16,15 +15,8 @@ function unrelatedText(text) {
   return reviewLanguage.test(visibleText(text));
 }
 
-function acceptanceConflict(text) {
-  return acceptanceRules.test(visibleText(text).replace(/\s+/g,""));
-}
-
 function checkedText(text,where) {
   const visible=visibleText(text);
-  if(acceptanceRules.test(visible.replace(/\s+/g,""))) {
-    throw Error(where+" 与专家工程验收结论冲突。请保留实测问题和评分依据，核对整板验收措辞。");
-  }
   if(reviewLanguage.test(visible)) {
     throw Error(where+" 含填写过程或与工程判断无关的表述。请核对原文，只保留板上事实、评分依据和处置意见。");
   }
