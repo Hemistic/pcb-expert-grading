@@ -9,7 +9,7 @@ import shutil
 import sys
 import tempfile
 
-from annotations import assemble, load
+from annotations import assemble, load, machine_snapshot, machine_verdict
 from grade import check, sha, staging_directory
 from language import check_file, review_output
 
@@ -85,6 +85,7 @@ def verify_record(source, record, lock, rows, expected):
     data = load(record)
     check(data.get("candidate") == session["candidate"] and data.get("expected") == session["expected"],
           "缺少匹配的阅卷委托信息")
+    recovered = {}
     for paper in data["papers"]:
         name = paper["trial"]
         check(name in session["available"] and name in rows and name in expected, "未委托或未到卷 " + name)
@@ -100,11 +101,17 @@ def verify_record(source, record, lock, rows, expected):
               and expert.proof(source / expert.MACHINE / name / "score.json") == live["score_sha256"],
               name + " 标注时评分文件不匹配")
         old = paper["at_label"]
+        if isinstance(old, dict) and "passed" in old and old["passed"] is None:
+            score = load(source / expert.MACHINE / name / "score.json")
+            old = machine_snapshot(old, *machine_verdict(score, name))
+            if old is not paper["at_label"]:
+                recovered[name] = old
         check(old and old.get("version") == live["scorer_version"] and old.get("scorer_sha256") == live["scorer_sha256"]
               and old.get("points") == live["points"] and old.get("score") == live["score"]
-              and old.get("passed") == live["accepted"], name + " 本轮标注时机评与委托不符，请保留原件并核对版本")
+              and old.get("passed") is live["accepted"], name + " 本轮标注时机评与委托不符，请保留原件并核对版本")
         check(not paper["record"].get("custom") and {r["id"] for r in paper["criteria"]} == live["points"].keys(),
               name + " 分项与冻结评分项不符")
+    return recovered
 
 
 def install_record(source, task, work, result, previous):
@@ -162,9 +169,11 @@ def receive(record, task, work, originals, expected, lock, rows):
         previous = path.read_bytes() if path.exists() else None
         source, result = assemble(record, work, expected)
         check(not source.is_relative_to(task), "应从独立阅卷副本接收标注")
-        verify_record(source, record, lock, rows, expected)
+        recovered = verify_record(source, record, lock, rows, expected)
         for label in result["labels"]:
             row = rows.get(label["id"])
+            if label["id"] in recovered and label["original"] == record.relative_to(source).as_posix():
+                label["at_label"] = recovered[label["id"]]
             check(row and label["board_sha256"] == row["board_sha256"], label["id"] + " 标注对应原卷已变")
         install_record(source, task, work, result, previous)
         output = StringIO()

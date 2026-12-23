@@ -170,17 +170,7 @@ def send(path, output):
 
 def machine_basis(score, ref, name):
     """Use the same score fields as scoreRows and labelTime in the grading page."""
-    flags = [score.get(k) for k in ("engineering_pass", "release_pass", "passed",
-                                    "full_acceptance", "engineering_release_ok")]
-    for group, key in (("full_board", "accepted"), ("evidence", "all_requirements_pass")):
-        if isinstance(score.get(group), dict):
-            flags.append(score[group].get(key))
-    flags = {flag for flag in flags if type(flag) is bool}
-    legacy_missing = not flags and type(score.get("accepted")) is bool
-    if type(score.get("accepted")) is bool:
-        flags.add(score["accepted"])
-    check(len(flags) <= 1, name + " 机评验收字段不一致。")
-    passed = next(iter(flags), None)
+    passed, legacy_missing = annotations.machine_verdict(score, name)
 
     items = score.get("items")
     check(isinstance(items, (list, dict)) and items, name + " 缺少机评分项。")
@@ -220,25 +210,18 @@ def validate(pkg, root, session, name, payload):
           and all(paper[k] == ref[k] for k in ("model", "job", "board_sha256", "score_sha256"))
           and [b["sha256"] for b in paper["boards"]] == [ref["board_sha256"]], name + " 答卷身份不符。")
     reference, criteria, legacy_missing = machine_basis(score, ref, name)
-    captured = paper["at_label"]
-    # Earlier pages emitted null for the top-level accepted flag. Restore only that
-    # machine field from the bound score.json.
-    restore_flag = legacy_missing and isinstance(captured, dict) and captured.get("passed", False) is None
-    if restore_flag:
-        captured["passed"] = reference["passed"]
+    captured = annotations.machine_snapshot(paper["at_label"], reference["passed"], legacy_missing)
     check(captured == reference and captured["passed"] is reference["passed"],
           name + " 标注时的评分依据与发卷记录不符。")
     record = paper["record"]
     check(paper["summary"]["complete"] is True and not record.get("custom")
           and [(r["id"], r["limit"]) for r in paper["criteria"]] == criteria,
           name + " 分数未填齐或评分标准有变动。")
-    label = annotations.label(paper, folder + "原始标注.json")
+    label = annotations.label(dict(paper, at_label=captured), folder + "原始标注.json")
     photos = [pic["src"] for item in record["items"] for pic in item["photos"]]
     images = {folder + f"images/board-{i:03}.png":src for i,src in enumerate(photos, 1)}
     check(images == {k:v for k,v in payload["files"].items() if k.startswith(folder + "images/")},
           name + " 截图与原始标注不符。")
-    if restore_flag:
-        payload["files"][folder + "原始标注.json"] = json.dumps(data, ensure_ascii=False, indent=2)
     return paper, label
 
 

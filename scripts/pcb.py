@@ -15,11 +15,16 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from http.cookiejar import CookieJar
 from pathlib import Path
 
 SITE = "https://www.artinfact.site/pcb/"
-SKILL = Path(os.getenv("PCB_SKILL", str(Path.home()/".codex/skills/pcb-expert-grading")))
+BUNDLED = Path(__file__).resolve().parents[1]
+SKILL = Path(os.getenv("PCB_SKILL") or (
+    BUNDLED if (BUNDLED / "scripts/portable.py").is_file() else Path.home()/".codex/skills/pcb-expert-grading"
+))
+ACCOUNT_FILE = Path(os.getenv("LOCALAPPDATA") or Path.home()/".config") / "Artinfact" / "pcb-account.txt"
 
 
 # The Windows user key lives in CNG. Only the public key and signatures leave the provider.
@@ -78,6 +83,10 @@ def windows_key(user, *, create=False, message=b""):
     return result.stdout.strip()
 
 
+class DeviceNotBound(ValueError):
+    """The server no longer recognizes the local signing key."""
+
+
 def sign_login(client, user, public, browser_code=""):
     if not public:
         raise ValueError("此账号在本机尚未绑定密钥，请先执行 device-bind")
@@ -91,6 +100,110 @@ def sign_login(client, user, public, browser_code=""):
                                           browser=browser_code))
     if result.get("name") != user:
         raise ValueError("设备绑定的账号与请求不符")
+
+
+def saved_account():
+    try:
+        return ACCOUNT_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        return ""
+
+
+def remember_account(user):
+    # Only a username is needed here. The signing key stays in the Windows provider.
+    ACCOUNT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=ACCOUNT_FILE.parent) as folder:
+        pending = Path(folder) / "account"
+        pending.write_text(user, encoding="utf-8")
+        pending.replace(ACCOUNT_FILE)
+
+
+def prompt_login(user, bind, offer_binding):
+    if sys.stdin and sys.stdin.isatty():
+        name = user or input("评分台账号：").strip()
+        password = getpass.getpass("评分台密码：")
+        if not name or not password:
+            raise ValueError("请填写评分台账号和密码")
+        return name, password, bind
+
+    # Codex runs CLI tools without an interactive terminal. Keep input on the local desktop.
+    try:
+        import tkinter as tk
+        from tkinter import simpledialog, ttk
+    except ImportError:
+        raise ValueError("请在本机终端执行 pcb.py --user 账号 device-bind，或在交互式终端登录") from None
+
+    class Login(simpledialog.Dialog):
+        def body(self, frame):
+            ttk.Label(frame, text=SITE).grid(row=0, columnspan=2, pady=6)
+            ttk.Label(frame, text="评分台账号").grid(row=1, column=0, padx=8)
+            self.account = ttk.Entry(frame, width=32)
+            self.account.grid(row=1, column=1, padx=8, pady=5)
+            if user:
+                self.account.insert(0, user)
+                self.account.configure(state="readonly")
+            ttk.Label(frame, text="评分台密码").grid(row=2, column=0, padx=8)
+            self.password = ttk.Entry(frame, width=32, show="*")
+            self.password.grid(row=2, column=1, padx=8, pady=5)
+            self.bind_key = tk.BooleanVar(self, value=bind)
+            if offer_binding or bind:
+                ttk.Checkbutton(frame, text="绑定这台电脑，下次用此账号免密登录",
+                                variable=self.bind_key, state="disabled" if bind else "normal"
+                                ).grid(row=3, columnspan=2, pady=5)
+            return self.password if user else self.account
+
+        def validate(self):
+            name, password = self.account.get().strip(), self.password.get()
+            if not name or not password:
+                self.bell()
+                return False
+            self.result = name, password, self.bind_key.get()
+            return True
+
+    try:
+        window = tk.Tk()
+    except tk.TclError:
+        raise ValueError("无法打开本机登录窗口，请在交互式终端登录，或使用已绑定的账号") from None
+    window.withdraw()
+    try:
+        window.attributes("-topmost", True)
+        result = Login(window, "PCB 专家评分台 · 登录").result
+    finally:
+        window.destroy()
+    if not result:
+        raise ValueError("已取消评分台登录")
+    return result
+
+
+def login(client, args):
+    user = args.user or saved_account()
+    bind = args.action == "device-bind"
+    password = os.getenv("PCB_PASSWORD")
+    if not bind and not args.password and not password:
+        # Existing admin installations predate the per-user account preference.
+        account = user or "admin"
+        public = windows_key(account)
+        if public:
+            try:
+                sign_login(client, account, public)
+                return account
+            except DeviceNotBound:
+                print("评分台密钥尚未绑定，请用账号密码登录。", file=sys.stderr)
+                user = account
+    if password:
+        user = user or "admin"
+    else:
+        can_bind = os.name == "nt" and (Path(os.environ["ProgramFiles"]) / "PowerShell/7/pwsh.exe").is_file()
+        user, password, bind = prompt_login(user, bind, can_bind and not args.password)
+    data = dict(name=user, password=password)
+    if bind:
+        data["bindKey"] = windows_key(user, create=True)
+    result = client.request("login", data)
+    if result.get("name") != user:
+        raise ValueError("评分台登录账号与指定账号不符")
+    if bind:
+        remember_account(user)
+    return user
 
 
 def open_desk(user, code):
@@ -133,6 +246,8 @@ class Client:
                 reason=json.loads(content)["error"]
             except (ValueError,KeyError):
                 reason="请求失败，HTTP "+str(error.code)
+            if path == "device/challenge" and error.code == 401:
+                raise DeviceNotBound(reason) from None
             raise ValueError(reason) from None
 
     def upload(self, path, title, advice=None, *, allow_missing=False):
@@ -238,8 +353,10 @@ def upload_advice(args, ticket):
             raise ValueError("评分参考与发卷材料不符，请核对版本")
         return source
     folder = args.desk.resolve().parent
-    sources = (folder/"review-advice.json", folder/"local-grader/assets/PCB专家打分.html",
-               SKILL/"assets/PCB专家打分.html")
+    sources = [folder/"review-advice.json", folder/"local-grader/assets/PCB专家打分.html",
+               SKILL/"assets/PCB专家打分.html"]
+    if args.desk.suffix.lower() == ".html":
+        sources.insert(0, args.desk)
     for path in sources:
         if path.is_file():
             source = read_advice(path,ticket)
@@ -298,6 +415,8 @@ def verify_publication(client, result, expected=None, allow_missing=False):
             raise ValueError("线上阅卷材料与发卷回执不一致")
         if expected and expected["ticket"] != packet["ticket"]:
             raise ValueError("线上阅卷材料与本地评分参考不一致")
+        if not packet["canManage"]:
+            raise ValueError("当前账号没有此任务的收卷权限，请核对上传账号")
         count = len(packet["advice"])
         if allow_missing and not expected and packet["advice"] == []:
             return dict(result, advice=0, advice_status="pending")
@@ -307,15 +426,67 @@ def verify_publication(client, result, expected=None, allow_missing=False):
         raise ValueError(f"任务 {batch} 已保存，评分参考回读失败。{exc}") from exc
 
 
+def dispatch_source(archive, page, path):
+    """Use the original commission when an offline page omits non-viewable files."""
+    if path.parent.name != "外发" or not (SKILL/"scripts/portable.py").is_file():
+        return None
+    if archive.getinfo(page).file_size > 256*1024**2:
+        raise ValueError("外发评分页超过解压上限")
+    portable = skill()
+    shell, block = portable.split_page(archive.read(page))
+    _, advice = portable.split_page(shell, portable.ADVICE_TAG)
+    data = json.loads(block)
+    if not isinstance(data, dict) or not isinstance(data.get("files"), list):
+        raise ValueError("外发评分 ZIP 缺少阅卷材料")
+    ticket = data.get("ticket")
+    if (not data.get("dispatch") or data.get("writer") or not isinstance(ticket, str)
+            or not re.fullmatch("[0-9a-f]{64}", ticket)):
+        raise ValueError("请使用原工具生成的外发评分 ZIP")
+    master = portable.working_path(path.parent.parent/"发卷底稿"/ticket)
+    if not master.is_dir():
+        return None
+    return dict(path=master, ticket=ticket, cards=json.loads(advice) if advice else None, files=data["files"])
+
+
+def verify_dispatch(portable, dispatch, desk, root, ticket):
+    if ticket != dispatch["ticket"]:
+        raise ValueError("外发评分 ZIP 与发卷底稿的材料摘要不符，请核对原委托")
+    # Compare the visible projection to the full commission, independent of zlib version.
+    expected = {name for name in desk.files if name != portable.MANIFEST
+                and (not name.startswith(root) or portable.review_file(name[len(root):]))}
+    for row in dispatch["files"]:
+        if not isinstance(row, list) or len(row) != 3:
+            raise ValueError("外发评分页文件清单有误")
+        name, size, encoded = row
+        if not isinstance(name, str) or name not in expected or not isinstance(encoded, str):
+            raise ValueError("外发评分页包含无效或重复的文件")
+        expected.remove(name)
+        content = desk.read(name)
+        decoder = zlib.decompressobj()
+        try:
+            raw = decoder.decompress(base64.b64decode(encoded, validate=True), len(content) + 1)
+        except (ValueError, zlib.error) as exc:
+            raise ValueError("外发评分页材料解压失败 " + name) from exc
+        if len(content) != size or not decoder.eof or decoder.unused_data or raw != content:
+            raise ValueError("外发评分页与底稿不一致，请核对 " + name)
+    if expected:
+        raise ValueError("外发评分页缺少材料，请核对原委托")
+
+
 def upload(client,args):
     path=args.desk.resolve(strict=True)
     # The CLI only sends the commission's allowlisted material. Prior grades stay local.
+    dispatch = None
     if path.is_file() and path.suffix.lower()==".zip":
         with zipfile.ZipFile(path) as z:
             names=[name for name in z.namelist() if not name.endswith("/")]
             pages=[name for name in names if name.endswith("_专家评分.html")]
             offline=len(pages)==1 and all(n==pages[0] or Path(n).name=="使用说明.txt" for n in names)
-        if offline or not (SKILL/"scripts/portable.py").is_file():
+            if offline:
+                dispatch = dispatch_source(z, pages[0], path)
+        if dispatch:
+            path = dispatch["path"]
+        elif offline or not (SKILL/"scripts/portable.py").is_file():
             source = read_advice(args.advice) if args.advice else None
             result = client.upload(path, args.title, source, allow_missing=args.allow_missing_advice)
             return verify_publication(client, result, source, args.allow_missing_advice)
@@ -324,12 +495,19 @@ def upload(client,args):
         stage=portable.working_path(Path(tmp))
         pkg=portable.load_source(path,stage)
         desk,root,session,ticket=portable.clean_copy(pkg,stage/"desk")
+        if dispatch:
+            verify_dispatch(portable, dispatch, desk, root, ticket)
         print("题号",session["task_id"],"试次","、".join(session["available"]))
         target=stage/"desk.zip"
         with zipfile.ZipFile(target,"w",zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(desk.files):
                 archive.write(desk.source/name,name)
-        source = upload_advice(args,ticket)
+        if dispatch and dispatch["cards"] and not args.advice:
+            from language import check_json
+            check_json(dispatch["cards"], "外发评分参考")
+            source = dict(ticket=ticket, cards=dispatch["cards"])
+        else:
+            source = upload_advice(args,ticket)
         result = client.upload(target, args.title, source, allow_missing=args.allow_missing_advice)
         if ticket!=result["ticket"]:
             raise ValueError("服务器回执与本地清单不一致，请核对")
@@ -435,7 +613,7 @@ def rework(client,args):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--user",default=os.getenv("PCB_USER","admin"),help="账号，默认 admin")
+    parser.add_argument("--user",default=os.getenv("PCB_USER"),help="评分台账号，默认使用本机已绑定的账号")
     parser.add_argument("--password",action="store_true",help="本次使用账号密码登录")
     commands=parser.add_subparsers(dest="action",required=True)
     commands.add_parser("device-bind",help="首次使用账号密码绑定本机 Windows 用户密钥")
@@ -478,29 +656,17 @@ def main():
     if hasattr(args,"batch") and (len(args.batch)!=24 or any(c not in "0123456789abcdef" for c in args.batch)):
         parser.error("请从 list 复制任务 id")
     if args.action=="open":
-        return open_desk(args.user,args.code)
+        return open_desk(args.user or saved_account() or "admin",args.code)
     client=Client()
-    password=os.getenv("PCB_PASSWORD")
-    if args.action=="device-bind":
-        password=password or getpass.getpass("首次绑定，请输入评分台密码：")
-        public=windows_key(args.user,create=True)
-        client.request("login",dict(name=args.user,password=password,bindKey=public))
-    elif args.password or password:
-        client.request("login",dict(name=args.user,password=password or getpass.getpass("评分台密码：")))
-    else:
-        public=windows_key(args.user)
-        if public:
-            sign_login(client,args.user,public)
-        elif sys.stdin.isatty():
-            client.request("login",dict(name=args.user,password=getpass.getpass("评分台密码：")))
-        else:
-            raise ValueError("当前账号尚无本机密钥，请先在终端运行 device-bind")
+    args.user=login(client,args)
     try:
         if args.action=="device-bind":
             print("已绑定本机密钥："+args.user)
             return
         if args.action=="device-revoke":
             client.request("device/revoke",{})
+            if saved_account()==args.user:
+                ACCOUNT_FILE.unlink(missing_ok=True)
             print("已解除设备绑定："+args.user)
             return
         if args.action=="create":
@@ -519,7 +685,8 @@ def main():
             if args.action=="publish":
                 prepare(args)
             result=upload(client,args)
-            print("评分入口",SITE+"desk/"+result["id"])
+            result.update(uploader=args.user, url=SITE+"desk/"+result["id"])
+            print("评分入口",result["url"])
             if result["advice_status"] == "pending":
                 print("评分参考待补齐。补录命令 pcb.py advice "+result["id"]+" review-advice.json",file=sys.stderr)
         elif args.action=="pull":

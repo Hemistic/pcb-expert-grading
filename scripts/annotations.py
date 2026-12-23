@@ -24,6 +24,29 @@ def finite(value):
     return type(value) in (float, int) and math.isfinite(value) and 0 <= value <= 100
 
 
+def machine_verdict(score, name):
+    """Read only the verdicts emitted by the grader."""
+    flags = [score.get(k) for k in ("engineering_pass", "release_pass", "passed",
+                                    "full_acceptance", "engineering_release_ok")]
+    for group, key in (("full_board", "accepted"), ("evidence", "all_requirements_pass")):
+        if isinstance(score.get(group), dict):
+            flags.append(score[group].get(key))
+    flags = {flag for flag in flags if type(flag) is bool}
+    legacy_missing = not flags and type(score.get("accepted")) is bool
+    if type(score.get("accepted")) is bool:
+        flags.add(score["accepted"])
+    check(len(flags) <= 1, name + " 机评验收字段不一致。")
+    passed = next(iter(flags), None)
+    return passed, legacy_missing
+
+
+def machine_snapshot(captured, passed, legacy_missing):
+    # Older pages wrote null if the only verdict in score.json was "accepted".
+    if legacy_missing and isinstance(captured, dict) and "passed" in captured and captured["passed"] is None:
+        return dict(captured, passed=passed)
+    return captured
+
+
 def label(paper, original):
     name = paper["trial"]
     board = paper.get("board_sha256")

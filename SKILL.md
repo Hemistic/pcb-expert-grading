@@ -1,6 +1,6 @@
 ---
 name: pcb-expert-grading
-description: 为 PCB 专家按题号核对答卷、验证记录和复评分，组织并行 PCB 快审，提供分项建议分、单段分项评语和单段总评，生成可一键采用分数、由专家撰写评语并逐卷确认的评分网页。支持一键生成外发评分 ZIP、离线逐卷确认、提取回传 ZIP 中的评分原文和截图。每次输出后复查标注文字及图证，拦截与工程判断无关的生成过程说明。与 pcb-benchmark-authoring 协作完成核验、发卷、续评、收卷、转录 annotations.json 和人机对照交接。
+description: 为 PCB 专家按题号核对答卷、验证记录和复评分，组织并行 PCB 快审，提供分项建议分、单段分项评语和单段总评，生成可一键采用分数、由专家撰写评语并逐卷确认的评分网页。支持专家用自己的评分台账号从 Skill 直接上传题包、发布在线阅卷任务、一键生成外发评分 ZIP、离线逐卷确认、提取回传 ZIP 中的评分原文和截图。每次输出后复查标注文字及图证，拦截与工程判断无关的生成过程说明。与 pcb-benchmark-authoring 协作完成核验、发卷、续评、收卷、转录 annotations.json 和人机对照交接。
 ---
 
 # PCB 专家打分
@@ -60,7 +60,12 @@ python -B -X utf8 scripts/language.py "本次标注版本目录" "本次主观�
 
 ## 在线发卷与收卷
 
-用户要求在线标注或上传题包时，使用[专家评分台](https://www.artinfact.site/pcb/)和 [pcb.py](scripts/pcb.py)。先按前文核准题号、试次、复评分和委托，再按题上传。题目对所有已登录账号可见。上传后提供任务链接和 ID。
+用户要求“上传到评分台”“在线发卷”“把这个阅卷包发给专家”时，先按前文核对题目、卷次、委托和评分参考。核准后由当前 Skill 调用 [pcb.py](scripts/pcb.py)，用专家本人的评分台账号通过 HTTPS 直接发卷。全程无需 SSH、服务器账号或手动网页上传。题目对已登录人员可见。
+
+1. 有单题阅卷目录、`grading-session.json` 或阅卷 ZIP，直接执行 `upload`。已有同批快审结果时传入 `--advice`。外发评分 ZIP 与同一交接目录的 `发卷底稿` 配套时，脚本逐文件校验外发材料，用完整底稿上传。独立外发 ZIP 材料不完整时，请取回该批原阅卷包。
+2. 只有出题工作区时，在装有 `pcb-benchmark-authoring` 的环境中执行 `publish`，由脚本准备独立委托并直接上传。只收到普通 Harbor 题包时，先核实是否已有正式答卷和阅卷委托。上传对象是核准的单题阅卷材料，出题工作区及既有标注留在本机。
+3. 按 `--user`、`PCB_USER`、本机已绑定账号的顺序选用身份。新电脑首次上传时，让专家在本机登录窗口输入评分台账号和密码。支持 Windows 和 PowerShell 7 的电脑可勾选“绑定这台电脑”，以后用本机密钥登录。仅在本机记录绑定账号名。禁止要求把密码发到对话中，禁止将密码写入命令行或分享包。明确指定专家时必须使用该账号。
+4. 回读发卷结果，交付 `uploader`、`url`、`id`、应标卷数、参考覆盖数及复用状态。已有委托重试时继续用同一账号执行 `upload`，保留已认领的任务及进度。已生成委托时直接使用该目录。
 
 - 线上阅卷默认展示分项参考、终评参考、核查依据和建议分。文字终审针对标注成品中的流程说明，阅卷页保留评分辅助。按下文完成快审并合入本题评分 HTML，核对题包摘要、试次、板图和机评文件。上传时加 `--advice "本题评分.html"`，或在上传题包窗口选取该页。CLI 自动查找同一委托对应的本机预载页。只上传已核对的建议数据，分项和整卷评语由专家填写。
 - 已发卷任务可运行 `py -3 -B -X utf8 scripts/pcb.py advice 任务ID "本题评分.html"` 补充或更新参考。逐卷核对网页分项、终评和建议分。建议缺失时先查本批快审材料，核对后补入原任务。仅采用分数时应保留原有文字和附图，最终报告只呈现经专家确认的标注内容。
@@ -70,18 +75,18 @@ python -B -X utf8 scripts/language.py "本次标注版本目录" "本次主观�
 - **在线发卷验收。** 默认先备齐全部入选卷的分项建议分、评语、建议总分、终评和依据，再发卷。CLI 和网页默认拦截缺少参考的新任务。若 `publish` 已生成委托，补齐后用 `upload` 上传同一阅卷目录。已有任务用 `advice` 按原 ID 补录。仅在用户明确要求纯手工阅卷或先发后补时，才可用 `--allow-missing-advice` 或勾选“允许缺少评分参考时先发卷”。`pending` 表示仍待补齐，先发后补的任务须在快审完成后立即补录。
 - `upload`、`publish` 和 `advice` 完成写入后，从阅卷页使用的材料接口逐卷回读。核对 `advice_status` 为 `verified`、`advice` 和 `overall_notes` 均等于应标卷数、`item_notes` 等于全部评分项数。再打开对应线上任务核对分项与总评实际显示。任何缺失或不符均须定位并修复后复查。交付时说明实际核对的卷数、分项评语数及总评数。上述检查只针对阅卷参考，专家提交与成品文字终审仍按原流程执行。
 
-- 管理员在“账号管理”建立出题人与评分专家。管理员与出题人可以上传，上传时无需指定专家。网页支持含 `grading-session.json` 和 `MANIFEST.json` 的单题阅卷 ZIP 及本技能生成的外发评分 ZIP。单次上传上限 128 MB。同一出题账号重传同批题包会沿用现有任务、认领人和进度。
+- 管理员在“账号管理”建立出题人与评分专家。评分专家、出题人和管理员均有直接发卷权限。用户明确要求在网页操作时，可在[评分台](https://www.artinfact.site/pcb/)选择“上传题包”。网页支持含 `grading-session.json` 和 `MANIFEST.json` 的单题阅卷 ZIP 及本技能生成的外发评分 ZIP。单次上传上限 128 MB。同一上传账号重传同批题包会沿用现有任务、认领人和进度。
 - 所有账号均可从总览打开题目，核对材料后点击“认领本题”。每题同时由一人标注，总览显示认领人和已提交卷数。认领人逐卷确认提交。草稿留在当前浏览器，已提交的本人记录可跨设备恢复。
 - 认领人或管理员可在总览或题目页点“取消认领”。取消后可由其他人重新认领。已有提交按原账号保留，交接后可按姓名分别回收。只有管理员或该题上传人能下载回传包。
 
-在技能根目录执行以下命令。按实际账号、目录、试次和任务 ID 替换示例。Windows 当前用户已绑定密钥时，CLI 自动签名登录，默认账号为 `admin`。直接执行 `py -3 -B scripts/pcb.py list` 或上传、回收命令。`py -3 -B scripts/pcb.py open` 在本机默认浏览器打开评分台。要登录 Codex 正在使用的浏览器，在自己刚打开的 `https://www.artinfact.site/pcb/` 页面点击“使用本机密钥登录”，读取本页新显示的 32 位十六进制配对码，在技能根目录执行 `py -3 -B scripts/pcb.py open --code 配对码`，然后核对网页账号。配对码只取自该登录页，90 秒内有效。首次绑定命令为 `device-bind`，解除绑定为 `device-revoke`。可用 `--user 账号` 或 `PCB_USER` 指定账号，需要密码登录时用 `--password` 或当前进程的 `PCB_PASSWORD`。从出题工作区发卷使用 `publish`，保留本机委托底稿。已有阅卷目录或 ZIP 时使用 `upload`。
+在技能根目录执行以下命令。按实际账号、目录、试次和任务 ID 替换示例。原有管理员电脑兼容已绑定的 `admin` 密钥。交互式终端可用 `--user 账号 device-bind` 显式绑定。直接执行 `py -3 -B scripts/pcb.py list` 或上传、回收命令。`py -3 -B scripts/pcb.py open` 在本机默认浏览器打开评分台。要登录 Codex 正在使用的浏览器，在自己刚打开的 `https://www.artinfact.site/pcb/` 页面点击“使用本机密钥登录”，读取本页新显示的 32 位十六进制配对码，在技能根目录执行 `py -3 -B scripts/pcb.py open --code 配对码`，然后核对网页账号。配对码只取自该登录页，90 秒内有效。首次绑定命令为 `device-bind`，解除绑定为 `device-revoke`。可用 `--user 账号` 或 `PCB_USER` 指定账号，需要密码登录时用 `--password` 或当前进程的 `PCB_PASSWORD`。从出题工作区发卷使用 `publish`，保留本机委托底稿。已有阅卷目录或 ZIP 时使用 `upload`。
 
 ```text
-py -3 -B -X utf8 scripts/pcb.py --user author publish "新阅卷目录" --task "T" --work "W" --originals "O" --expected Qwen-01 Sol-01 --advice "本题评分.html"
-py -3 -B -X utf8 scripts/pcb.py --user author upload "已有阅卷目录或ZIP" --title "题号与题名" --advice "本题评分.html"
-py -3 -B -X utf8 scripts/pcb.py --user author list
-py -3 -B -X utf8 scripts/pcb.py --user author pull 任务ID --out "包外收卷目录" --source "本机原委托阅卷目录或原阅卷ZIP"
-py -3 -B -X utf8 scripts/pcb.py --user author pull 任务ID expert1 --out "包外收卷目录"
+py -3 -B -X utf8 scripts/pcb.py upload "单题阅卷目录或阅卷.zip" --advice "本题评分.html"
+py -3 -B -X utf8 scripts/pcb.py --user 评分台账号 publish "新阅卷目录" --task "T" --work "W" --originals "O" --expected Qwen-01 Sol-01 --advice "本题评分.html"
+py -3 -B -X utf8 scripts/pcb.py --user 评分台账号 list
+py -3 -B -X utf8 scripts/pcb.py --user 评分台账号 pull 任务ID --out "包外收卷目录" --source "本机原委托阅卷目录或原阅卷ZIP"
+py -3 -B -X utf8 scripts/pcb.py --user 评分台账号 pull 任务ID expert1 --out "包外收卷目录"
 ```
 
 `pull` 默认回收当前认领人的已提交卷。无人认领且只有一人提交过时自动选用该账号。多位历史提交人用 `list` 核对后逐人指定。加 `--source` 可自动提取并校验，外发评分 ZIP 的发卷人也可使用本机底稿和“2_提取回传包.cmd”。回读成品并执行文字终审。正式接收和对照按原有收卷流程办理。
