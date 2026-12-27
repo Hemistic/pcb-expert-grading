@@ -26,6 +26,7 @@ TOOLS = (
     "scripts/grade.py",
     "scripts/language.py",
     "scripts/annotations.py",
+    "scripts/empty_submissions.py",
     "scripts/handoff.py",
     "scripts/build.py",
     "scripts/preload.py",

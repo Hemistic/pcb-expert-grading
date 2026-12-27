@@ -14,8 +14,9 @@ import sys
 import zipfile
 
 import annotations
+import empty_submissions as empty
 from grade import (ADVICE_TAG, DATA_TAG, MANIFEST, OUTPUT, PAGE, STAMP, VALIDATION, Package,
-                   bound_package, check, describe_file, export_files, safe_name, sha, split_page, staging_directory)
+                   bound_package, check, describe, describe_file, export_files, safe_name, sha, split_page, staging_directory)
 from handoff import SESSION
 from language import review_output
 from materials import compact, encode
@@ -75,12 +76,18 @@ def inspect_desk(pkg):
               and identity["score_sha256"] == sha(pkg.read(path + "score.json")), name + " 身份或材料摘要不符。")
         check(not re.search("deep[-_ ]?seek|dpsk|深度求索", name+" "+identity["model"], re.I),
               "委托含免人工标注卷，请先按应标名单重新发卷。")
-    index = binding(pkg, [root])
+    # The receipt already travels inside the manifest-bound session. The board
+    # directory copy is only a display file and must match it byte for byte.
+    markers, reports = empty.documents(session)
+    for path, content in {**markers, **{root + rel: data for rel, data in reports.items()}}.items():
+        if path in pkg.files:
+            check(pkg.read(path) == content, "空交记录与委托不一致 " + path)
+    index = binding(pkg, [root], generated=markers)
     check(index and index["path"] == MANIFEST, "阅卷清单位置与委托不符。")
     return root, session, index["digest"]
 
 
-def clean_copy(pkg, directory):
+def clean_copy(pkg, directory, *, restore_empty=False):
     """仅保留 prepare 提供的材料。去掉旧标注并在新副本中更新清单。"""
     root, session, ticket = inspect_desk(pkg)
     manifest = json.loads(pkg.read(MANIFEST))
@@ -90,20 +97,25 @@ def clean_copy(pkg, directory):
         allowed.add(f"答卷/{name}/answer.kicad_pcb")
         prefixes.append(root + MACHINE + name + "/")
     rows = []
+    markers = {empty.marker(name) for name in session.get("empty_submissions", {})}
     directory.mkdir()
     for row in manifest["files"]:
         name = safe_name(row["path"])
-        if name.startswith(root) and OUTPUT.fullmatch(name[len(root):]):
+        if name in markers or (name.startswith(root) and OUTPUT.fullmatch(name[len(root):])):
             continue
         check(name in allowed or name.startswith(tuple(prefixes)), "阅卷目录含委托外文件 " + name)
         dest = directory / name
         dest.parent.mkdir(exist_ok=True, parents=True)
         dest.write_bytes(pkg.read(name))
         rows.append(row)
+    if restore_empty and markers:
+        generated = empty.write_documents(directory, root, session)
+        rows.extend(describe(path, content) for path, content in generated.items())
+        rows.sort(key=lambda row: row["path"])
     manifest["files"] = rows
     (directory / MANIFEST).write_bytes(compact(manifest))
     clean = Package(directory)
-    check(binding(clean, [root])["digest"] == ticket, "创建发卷底稿时材料发生变化。")
+    check(inspect_desk(clean)[2] == ticket, "创建发卷底稿时材料发生变化。")
     return clean, root, session, ticket
 
 
@@ -374,7 +386,7 @@ def receive(path, output, source=None):
         check(origin.exists(), "找不到对应底稿，请核对交接目录，或用 --source 指定原发卷材料。")
         result = stage / "output"
         result.mkdir()
-        pkg, root, session, initial = clean_copy(load_source(origin, stage), result/"review-desk")
+        pkg, root, session, initial = clean_copy(load_source(origin, stage), result/"review-desk", restore_empty=True)
         if ticket != initial:
             # 兼容早期以原发卷 ZIP 文件摘要作批次号的回传包。
             check(source and source.suffix.lower() == ".zip" and (stage / "source.zip").is_file()
@@ -400,7 +412,16 @@ def receive(path, output, source=None):
             count = sum(len(item["photos"]) for item in record["items"])
             summary.append([name, label["human"], record["overall"], *details, count,
                             "review-desk/" + root + label["original"]])
-        check(initial == binding(pkg, [root])["digest"], "原始材料的摘要有变化，已停止收卷。")
+        automatic = session.get("empty_submissions", {})
+        for name, entry in automatic.items():
+            notes[name] = dict(submission_state="empty", total=0, overall=empty.COMMENT, items={})
+            report = root + empty.report_folder(entry) + "原始标注.json"
+            summary.append([name, "", empty.COMMENT, *([""] * len(columns)), 0, "review-desk/" + report])
+        if automatic:
+            summary[0].extend(["提交状态", "空交计分"])
+            for row in summary[1:]:
+                row.extend(["正式空交", 0] if row[0] in automatic else ["已交板", ""])
+        check(initial == inspect_desk(pkg)[2], "原始材料的摘要有变化，已停止收卷。")
         (folder / "专家标注.json").write_text(json.dumps(notes, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         with (result / "评分汇总.csv").open("w", encoding="utf-8-sig", newline="") as file:
             csv.writer(file).writerows([cell(v) for v in row] for row in summary)
@@ -412,13 +433,15 @@ def receive(path, output, source=None):
             prior = display_files("评分汇总.csv", (target / "评分汇总.csv").read_bytes())
             check(prior == (result / "评分汇总.csv").read_bytes()
                   and all((target / folder.name / f.name).read_bytes() == f.read_bytes() for f in folder.iterdir())
-                  and binding(Package(target / "review-desk"), [root])["digest"] == initial
+                  and inspect_desk(Package(target / "review-desk"))[2] == initial
                   and (target / "review-desk" / MANIFEST).read_bytes() == pkg.read(MANIFEST),
                   "同批收卷目录已有改动，请核对原件。")
             print("这份回传 ZIP 已经提取过，沿用原目录。")
         else:
             result.rename(target)
     print(f"已收 {len(trials)} / {len(session['expected'])} 卷", target)
+    if automatic:
+        print("正式空交", "、".join(automatic), "计入后共", len(notes), "份记录")
     missing = [name for name in session["expected"] if name not in trials]
     if missing:
         print("本次未收", "、".join(missing))

@@ -26,7 +26,7 @@ def selected_roots(package, numbers):
     return selected
 
 
-def binding(package, roots):
+def binding(package, roots, *, generated=()):
     indexes = {name for name in package.files if Path(name).name == MANIFEST
                and any(root.startswith(name[:-len(MANIFEST)]) for root in roots)}
     check(len(indexes) <= 1, "批量保存需要同一阅卷目录清单，请分别载入各包")
@@ -43,7 +43,7 @@ def binding(package, roots):
         path = name[len(prefix):]
         row = describe_file(package.source / name, path)
         entries[path] = row
-        if not any(name.startswith(root) and OUTPUT.fullmatch(name[len(root):]) for root in roots):
+        if name not in generated and not any(name.startswith(root) and OUTPUT.fullmatch(name[len(root):]) for root in roots):
             fixed.append([path, row["size"], row["sha256"]])
     extend_manifest(package.read(index), entries, [])
     fixed.sort(key=lambda row: row[0].encode("utf-16-be"))

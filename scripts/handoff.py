@@ -10,6 +10,7 @@ import sys
 import tempfile
 
 from annotations import assemble, load, machine_snapshot, machine_verdict
+import empty_submissions as empty
 from grade import check, sha, staging_directory
 from language import check_file, review_output
 
@@ -37,8 +38,10 @@ def prepare(output, task, work, originals, expected, lock, rows):
     check(not output.exists(), "请指定新的包外阅卷目录")
     check(not any(output.is_relative_to(root) for root in (task, work, originals)), "阅卷目录须位于 T、W、O 之外")
     roster = expert.roster(work, interim=True)
+    automatic = empty.verified_empty(rows)
+    expected = [name for name in expected if name not in automatic]
     available = [key for key in expected if key in rows]
-    check(available, "本批尚无已核验的应标卷")
+    check(available or automatic, "本批尚无已核验的应标卷")
     output.parent.mkdir(parents=True, exist_ok=True)
     with staging_directory(output.parent) as root:
         target = root / "tasks" / task.name
@@ -54,6 +57,7 @@ def prepare(output, task, work, originals, expected, lock, rows):
         for name in available:
             trial = roster[name]
             row = rows[name]
+            check(row["board_sha256"] and trial.get("board"), name + " 缺少可标注的实板或有效空交依据")
             folder = safe_relative(originals, trial["folder"])
             board = safe_relative(safe_relative(folder, trial.get("output", "output")), trial["board"])
             copy_verified(board, root / "答卷" / name / "answer.kicad_pcb", row["board_sha256"])
@@ -62,16 +66,21 @@ def prepare(output, task, work, originals, expected, lock, rows):
             copy_verified(src / "score.json", dest / "score.json", row["score_sha256"])
             expert.post.copy_evidence(src, dest, row["evidence_files"])
             expert.write_json(dest / "identity.json", expert.post.export_identity(row))
-        expert.write_json(root / SESSION, dict(format="pcb-grading-session/1", candidate=expert.digest(lock),
-                          task_id=task.name, task_version=lock["task_version"], scorer_version=lock["scorer_version"],
-                          expected=expected, available=available))
+        session = dict(format="pcb-grading-session/1", candidate=expert.digest(lock), task_id=task.name,
+                       task_version=lock["task_version"], scorer_version=lock["scorer_version"],
+                       expected=expected, available=available)
+        if automatic:
+            session["empty_submissions"] = automatic
+            empty.write_documents(root, f"tasks/{task.name}/", session)
+        expert.write_json(root / SESSION, session)
         snapshot(root, root / "MANIFEST.json")
         root.rename(output)
     return dict(status="已生成内部阅卷目录", folder=str(output), available=available,
+                empty_submissions=list(automatic), total=len(available)+len(automatic),
                 awaiting_trials=sorted(set(expected) - rows.keys()))
 
 
-def verify_record(source, record, lock, rows, expected):
+def verify_record(source, record, lock, rows, expected, automatic):
     import expert_handoff as expert
     from benchmark_tools import verify
 
@@ -82,7 +91,20 @@ def verify_record(source, record, lock, rows, expected):
           and session["task_id"] == source.name and set(session["expected"]) == set(expected),
           "阅卷批次与冻结候选或应标清单不符")
     check(verify(root, root / "MANIFEST.json")["ok"], "阅卷目录清单校验失败，核对导出原件")
+    if "empty_submissions" in session:
+        check(session["empty_submissions"] == automatic, "空交名单或复评依据已变化，请核对发卷底稿")
+    # Older commissions held only the boards. Rebuild empty receipts from the
+    # verified authoring rows, never from a missing file in the returned ZIP.
+    markers, reports = empty.documents(dict(session, empty_submissions=automatic))
+    for base, files in ((root, markers), (source, reports)):
+        for rel, content in files.items():
+            if (base / rel).exists():
+                check((base / rel).read_bytes() == content, "空交记录与本版依据不符 " + rel)
     data = load(record)
+    if data["format"] == empty.FORMAT:
+        check(reports.get(record.relative_to(source).as_posix()) == record.read_bytes(),
+              "空交记录与本题正式作业不符")
+        return {}, reports
     check(data.get("candidate") == session["candidate"] and data.get("expected") == session["expected"],
           "缺少匹配的阅卷委托信息")
     recovered = {}
@@ -111,10 +133,10 @@ def verify_record(source, record, lock, rows, expected):
               and old.get("passed") is live["accepted"], name + " 本轮标注时机评与委托不符，请保留原件并核对版本")
         check(not paper["record"].get("custom") and {r["id"] for r in paper["criteria"]} == live["points"].keys(),
               name + " 分项与冻结评分项不符")
-    return recovered
+    return recovered, reports
 
 
-def install_record(source, task, work, result, previous):
+def install_record(source, task, work, result, previous, reports):
     from benchmark_tools import safe_relative
 
     path = work / "annotations.json"
@@ -125,7 +147,7 @@ def install_record(source, task, work, result, previous):
             content = dest.read_bytes()
             check(sha(content) == digest, "题目录已有不同原件 " + rel)
             check_file(rel, content)
-        else:
+        elif rel not in reports:
             src = safe_relative(source, rel)
             check(src.is_file() and sha(src.read_bytes()) == digest, "原件缺失或内容已变 " + rel)
     if previous and json.loads(previous) == result:
@@ -134,6 +156,10 @@ def install_record(source, task, work, result, previous):
         return
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         staged = Path(tmp) / "annotations.json"
+        for rel, content in reports.items():
+            file = Path(tmp) / rel
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(content)
         staged.write_text(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         review_output(staged)
         if previous:
@@ -143,7 +169,8 @@ def install_record(source, task, work, result, previous):
             for rel, digest in result["originals"].items():
                 dest = safe_relative(task, rel)
                 if not dest.exists():
-                    copy_verified(safe_relative(source, rel), dest, digest)
+                    origin = Path(tmp) if rel in reports else source
+                    copy_verified(safe_relative(origin, rel), dest, digest)
                     written.append(dest)
             if previous is None:
                 os.link(staged, path)
@@ -160,6 +187,7 @@ def install_record(source, task, work, result, previous):
 def receive(record, task, work, originals, expected, lock, rows):
     import authoring
     from benchmark_tools import safe_relative
+    from expert_handoff import digest
 
     path = safe_relative(work, "annotations.json")
     # Write evidence before the index and keep each superseded index outside the task.
@@ -167,19 +195,42 @@ def receive(record, task, work, originals, expected, lock, rows):
     guard.mkdir()
     try:
         previous = path.read_bytes() if path.exists() else None
-        source, result = assemble(record, work, expected)
+        automatic = empty.verified_empty(rows)
+        expected = [name for name in expected if name not in automatic]
+        if load(record).get("format") == empty.FORMAT:
+            source = record.parents[4]
+            result = json.loads(previous) if previous else dict(candidate=digest(lock), expected=expected,
+                                                                 labels=[], originals={}, subjective=[])
+            check(result["candidate"] == digest(lock) and set(result["expected"]) == set(expected),
+                  "空交记录与既有标注的候选或名单不符")
+        else:
+            source, result = assemble(record, work, expected)
         check(not source.is_relative_to(task), "应从独立阅卷副本接收标注")
-        recovered = verify_record(source, record, lock, rows, expected)
+        recovered, reports = verify_record(source, record, lock, rows, expected, automatic)
+        if previous:
+            check(json.loads(previous).get("empty_submissions", automatic) == automatic,
+                  "已归档的空交记录发生变化，请核对原作业和复评版本")
+        if automatic:
+            result["empty_submissions"] = automatic
+            for rel, content in reports.items():
+                digest_value = sha(content)
+                check(result["originals"].setdefault(rel, digest_value) == digest_value, "空交记录路径冲突 " + rel)
         for label in result["labels"]:
             row = rows.get(label["id"])
             if label["id"] in recovered and label["original"] == record.relative_to(source).as_posix():
                 label["at_label"] = recovered[label["id"]]
             check(row and label["board_sha256"] == row["board_sha256"], label["id"] + " 标注对应原卷已变")
-        install_record(source, task, work, result, previous)
-        output = StringIO()
-        with redirect_stdout(output):
-            code = authoring.main(["reconcile", "--task", str(task), "--work", str(work), "--originals", str(originals)])
-        report = json.loads(output.getvalue())
+        install_record(source, task, work, result, previous, reports)
+        if result["labels"]:
+            output = StringIO()
+            with redirect_stdout(output):
+                code = authoring.main(["reconcile", "--task", str(task), "--work", str(work), "--originals", str(originals)])
+            report = json.loads(output.getvalue())
+        else:
+            code = 2
+            report = dict(status="已归档正式空交，尚无人工阅板记录", awaiting_labels=expected)
+        report["empty_submissions"] = sorted(automatic)
+        report["record_count"] = len(result["labels"]) + len(automatic)
         report["annotations"] = str(path)
         report["awaiting_trials"] = sorted(set(load(work / "trials.json")["expected"]) - rows.keys())
         if not result["subjective"] and not (task / "review/适用性说明.md").is_file():

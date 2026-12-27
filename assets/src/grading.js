@@ -114,6 +114,9 @@ function paintSheet() {
   const warnings=[];
   if(task.session) warnings.push((portableTask(task)?"离线阅卷":"内部阅卷")+" · 作答版 "+task.version+" · 评分版 "+task.scorer+
     " · 本批 "+task.session.available.length+" / 应标 "+task.session.expected.length+" 卷");
+  const emptyTrials=Object.keys(task.session?.empty_submissions||{});
+  if(emptyTrials.length) warnings.push(emptyTrials.join("、")+" 已确认空交，按 0 分自动归档。含空交共 "+
+    (task.session.available.length+emptyTrials.length)+" 份答卷。");
   if(paper.blank) warnings.push("题包中未发现正式答卷。可先对照初始板与参考板，点「追加答卷」导入实卷。");
   else if(!paper.boards.length) warnings.push("本卷未附 PCB。看板显示可用的对照材料。");
   if(paper.boards.length>1) warnings.push("本卷有多块板，请在看板菜单中选择查看对象。");
